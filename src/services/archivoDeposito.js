@@ -6,6 +6,7 @@ const HOJAS=[
  {nombre:'PRODUCTOS POR COLOR Y CURVA',columnas:['MARCA','MODELO','CODIGO COLOR','COLOR','CURVA','COMPOSICION CURVA','CAJAS','PARES']}
 ];
 const HOJA_CODIGOS_ALFA={nombre:'CODIGOS_ALFA',columnas:['MARCA','CODIGO INTERNO','CODIGO ALFA','DETALLE','MODELO','CODIGO COLOR','COLOR','CURVA','COMPOSICION CURVA','CAJAS','PARES']};
+const HOJA_ADMINISTRACION={nombre:'CLIENTE ADMINISTRACION',columnas:['MARCA','MODELO','CAJAS','PARES']};
 function agregarCodigosAlfa(archivo,resultado){
  if(!archivo?.hojas)return archivo;
  const origen=archivo.hojas.find(h=>h.nombre==='PRODUCTOS POR COLOR Y CURVA');if(!origen)return archivo;
@@ -22,7 +23,7 @@ function agregarCodigosAlfa(archivo,resultado){
   if(!alfa)advertencias.push(producto+' / '+f.CURVA+': sin COD_ALFA único confirmado.');
   return {...f,'CODIGO INTERNO':codigo==null?'':String(codigo),'CODIGO ALFA':alfa||'',DETALLE:detalle};
  });
- return {...archivo,version:2,hojas:[...archivo.hojas.filter(h=>h.nombre!=='CODIGOS_ALFA'),{...HOJA_CODIGOS_ALFA,filas,total:{...origen.total}}],advertenciasCodigosAlfa:[...new Set(advertencias)]};
+ return {...archivo,version:Math.max(2,archivo.version||0),hojas:[...archivo.hojas.filter(h=>!['CODIGOS_ALFA',HOJA_ADMINISTRACION.nombre].includes(h.nombre)),{...HOJA_CODIGOS_ALFA,filas,total:{...origen.total}},...archivo.hojas.filter(h=>h.nombre===HOJA_ADMINISTRACION.nombre)],advertenciasCodigosAlfa:[...new Set(advertencias)]};
 }
 function agruparDeposito(filas,total){
  const errores=[];
@@ -50,13 +51,17 @@ function prepararArchivoDeposito(resultado,previews,total){
   const unica=valores=>{const v=[...new Set((valores||[]).filter(Boolean))];return v.length===1?v[0]:'';};
   const talles=texto(d.TALLE).split(/\s+/).filter(Boolean),cantidades=texto(d.CANTIDAD).split(/\s+/).filter(Boolean);
   const cajas=Number(d.BOXES),pares=Number(d.PAIRS);
+  if(!/^\d+$/.test(texto(d.SHOP)))errores.push('Packing fila '+r.fila+': falta un código de cliente válido para identificar Administración.');
   if(!style||!material||!color)errores.push('Packing fila '+r.fila+': falta STYLE, MATERIAL CODE o COLOR CODE.');
   if(!talles.length||talles.length!==cantidades.length||cantidades.some(n=>!/^\d+$/.test(n))||cantidades.reduce((sum,n)=>sum+Number(n),0)*cajas!==pares)errores.push('Packing fila '+r.fila+': la composición no coincide con los pares de las cajas.');
-  filas.push({'MARCA':texto(d.MARCA)||unica(p?.marcas),'MODELO':style.replaceAll('.','-')+'-'+material,'PRODUCTO':producto,'CODIGO COLOR':color,'COLOR':texto(d.DESCRIPCION_COLOR)||unica(p?.colores),'CURVA':texto(d.SIZE_RUN),'COMPOSICION CURVA':talles.map((t,i)=>({t,n:Number(cantidades[i])})).filter(v=>v.n>0).map(v=>v.t+':'+v.n).join(' '),'CAJAS':cajas,'PARES':pares});
+  filas.push({'CLIENTE':texto(d.SHOP),'MARCA':texto(d.MARCA)||unica(p?.marcas),'MODELO':style.replaceAll('.','-')+'-'+material,'PRODUCTO':producto,'CODIGO COLOR':color,'COLOR':texto(d.DESCRIPCION_COLOR)||unica(p?.colores),'CURVA':texto(d.SIZE_RUN),'COMPOSICION CURVA':talles.map((t,i)=>({t,n:Number(cantidades[i])})).filter(v=>v.n>0).map(v=>v.t+':'+v.n).join(' '),'CAJAS':cajas,'PARES':pares});
  }
  const archivo=agruparDeposito(filas,total);archivo.errores=[...new Set([...archivo.errores,...errores])];archivo.bloqueada=archivo.errores.length>0;
  archivo.nombre='Salida archivo Deposito - '+String(resultado.facturas?.[0]||'factura').replace(/[^A-Za-z0-9-]/g,'-')+'.xlsx';
- return agregarCodigosAlfa(archivo,resultado);
+ const nuevo=agregarCodigosAlfa(archivo,resultado),administracion=filas.filter(f=>f.CLIENTE==='131600'),grupos=new Map();
+ for(const f of administracion){const clave=JSON.stringify([f.MARCA,f.MODELO]);if(!grupos.has(clave))grupos.set(clave,{MARCA:f.MARCA,MODELO:f.MODELO,CAJAS:0,PARES:0});const g=grupos.get(clave);g.CAJAS+=f.CAJAS;g.PARES+=f.PARES;}
+ const registros=[...grupos.values()].sort((a,b)=>a.MARCA.localeCompare(b.MARCA,'es')||a.MODELO.localeCompare(b.MODELO,'es',{numeric:true}));
+ return {...nuevo,version:3,hojas:[...nuevo.hojas,{...HOJA_ADMINISTRACION,filas:registros,total:{cajas:administracion.reduce((s,f)=>s+f.CAJAS,0),pares:administracion.reduce((s,f)=>s+f.PARES,0)}}]};
 }
 function exportarDeposito(archivo){
  if(!archivo||archivo.bloqueada)throw Object.assign(new Error('Revisá los datos del archivo de depósito antes de adjuntarlo.'),{status:422});
@@ -64,10 +69,10 @@ function exportarDeposito(archivo){
  for(const h of archivo.hojas){
   const datos=h.filas.map(r=>h.columnas.map(c=>r[c])),totales=h.columnas.map(()=>null);totales[h.columnas.length-3]='TOTAL';totales[h.columnas.length-2]=h.total.cajas;totales[h.columnas.length-1]=h.total.pares;
   const ws=XLSX.utils.aoa_to_sheet([h.columnas,...datos,h.columnas.map(()=>null),totales]);
-  const ultimaFila=datos.length+1,filaTotal=datos.length+3;
+  const ultimaFila=Math.max(2,datos.length+1),filaTotal=datos.length+3;
   for(const col of [h.columnas.length-2,h.columnas.length-1]){const letra=XLSX.utils.encode_col(col);ws[letra+filaTotal]={t:'n',v:totales[col],f:'SUM('+letra+'2:'+letra+ultimaFila+')',z:'#,##0'};}
   ws['!cols']=h.columnas.map(c=>({wch:c==='DETALLE'?65:c==='COMPOSICION CURVA'?55:c==='PRODUCTO'?32:c==='MODELO'?26:c==='MARCA'||c==='COLOR'?24:19}));ws['!autofilter']={ref:'A1:'+XLSX.utils.encode_col(h.columnas.length-1)+ultimaFila};XLSX.utils.book_append_sheet(libro,ws,h.nombre);
  }
  return XLSX.write(libro,{type:'buffer',bookType:'xlsx',compression:true});
 }
-module.exports={HOJAS,HOJA_CODIGOS_ALFA,TIPO,agregarCodigosAlfa,agruparDeposito,prepararArchivoDeposito,exportarDeposito};
+module.exports={HOJAS,HOJA_CODIGOS_ALFA,HOJA_ADMINISTRACION,TIPO,agregarCodigosAlfa,agruparDeposito,prepararArchivoDeposito,exportarDeposito};

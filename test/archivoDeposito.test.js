@@ -5,6 +5,21 @@ test('Depósito preserva códigos con ceros y composiciones diferentes dentro de
 test('Depósito bloquea campos ausentes, datos inválidos y totales que no concilian con el correo',()=>{assert(agruparDeposito([fila('01','1','35:2',1,2)],{cajas:2,pares:4}).bloqueada);const f=fila('01','1','35:2',1,2);f.MODELO='';assert(agruparDeposito([f],{cajas:1,pares:2}).bloqueada);assert(agruparDeposito([],{cajas:0,pares:0}).bloqueada);});
 
 const {prepararArchivoDeposito,exportarDeposito}=require('../src/services/archivoDeposito'),XLSX=require('xlsx');
+function packingCliente(cliente,cajas,material='30579'){return{fila:2,errores:[],datos:{SHOP:cliente,STYLE:'6409.202',MATERIAL_CODE:material,COLOR_CODE:'01',DESCRIPCION_COLOR:'NEGRO',MARCA:'VIZZANO',SIZE_RUN:'1',TALLE:'35 36',CANTIDAD:'1 1',BOXES:String(cajas),PAIRS:String(cajas*2)}};}
+test('CLIENTE ADMINISTRACION separa solo las cantidades de 131600 incluso si comparte modelo con otro cliente',()=>{
+ const r={estado:'COMPLETO',facturas:['5130/2026']},p={PACKING_LIST:{registros:[packingCliente('131600',2),packingCliente('13950',10),packingCliente('131600',3),packingCliente('131600',1,'12345')]}};
+ const a=prepararArchivoDeposito(r,p,{cajas:16,pares:32});assert.equal(a.bloqueada,false);assert.equal(a.version,3);assert.deepEqual(a.hojas[0].total,{cajas:16,pares:32});
+ const h=a.hojas.at(-1);assert.equal(h.nombre,'CLIENTE ADMINISTRACION');assert.deepEqual(h.columnas,['MARCA','MODELO','CAJAS','PARES']);assert.deepEqual(h.total,{cajas:6,pares:12});assert.equal(h.filas.find(f=>f.MODELO==='6409-202-30579').CAJAS,5);
+ const wb=XLSX.read(exportarDeposito(a),{type:'buffer',cellFormula:true}),ws=wb.Sheets[h.nombre];assert.equal(ws.C5.v,6);assert.equal(ws.D5.v,12);assert.equal(ws.C5.f,'SUM(C2:C3)');assert.equal(ws['!autofilter'].ref,'A1:D3');assert.equal(wb.SheetNames.length,5);
+ const enriquecido=require('../src/services/archivoDeposito').agregarCodigosAlfa(a,r);assert.equal(enriquecido.version,3);assert.equal(enriquecido.hojas.at(-1).nombre,h.nombre);assert.equal(enriquecido.hojas.length,5);
+});
+test('Administración respeta los cambios de cliente y muestra cero cuando no hay stock asignado a 131600',()=>{
+ const r={estado:'COMPLETO',facturas:['5130/2026']},p={PACKING_LIST:{registros:[packingCliente('131600',2),packingCliente('13950',3)]}},corregir=require('../src/services/correccionesClientes').aplicarCorreccionesClientes;
+ const efectivos=corregir(p,[{anterior:'131600',nuevo:'907011'}]),a=prepararArchivoDeposito(r,efectivos,{cajas:5,pares:10});assert.equal(a.bloqueada,false);assert.deepEqual(a.hojas.at(-1).filas,[]);assert.deepEqual(a.hojas.at(-1).total,{cajas:0,pares:0});
+ const ws=XLSX.read(exportarDeposito(a),{type:'buffer'}).Sheets['CLIENTE ADMINISTRACION'];assert.equal(ws.C3.v,0);assert.equal(ws.C3.f,'SUM(C2:C2)');
+ const ingresados=prepararArchivoDeposito(r,corregir(p,[{anterior:'13950',nuevo:'131600'}]),{cajas:5,pares:10});assert.deepEqual(ingresados.hojas.at(-1).total,{cajas:5,pares:10});
+ const invalido=structuredClone(p);delete invalido.PACKING_LIST.registros[0].datos.SHOP;assert(prepararArchivoDeposito(r,invalido,{cajas:5,pares:10}).bloqueada);
+});
 test('CODIGOS_ALFA conserva cantidades, códigos textuales y códigos propuestos sin inventar internos',()=>{
  const {agregarCodigosAlfa,HOJA_CODIGOS_ALFA}=require('../src/services/archivoDeposito');
  const archivo=agruparDeposito([fila('01','1','35:2',2,4),fila('02','1','35:2',3,6)],{cajas:5,pares:10});
@@ -15,8 +30,8 @@ test('CODIGOS_ALFA conserva cantidades, códigos textuales y códigos propuestos
  const wb=XLSX.read(exportarDeposito(nuevo),{type:'buffer'});assert.equal(wb.Sheets.CODIGOS_ALFA.B2.t,'s');assert.equal(wb.Sheets.CODIGOS_ALFA.B2.v,'001234');assert.equal(agregarCodigosAlfa(nuevo,resultado).hojas.length,4);
 });
 test('Depósito usa modelo STYLE-MATERIAL, producto completo y curva real de Packing',()=>{
- const resultado={estado:'COMPLETO',facturas:['3391/2025']},previews={PACKING_LIST:{registros:[{fila:2,errores:[],datos:{STYLE:'6409.202',MATERIAL_CODE:'30579',COLOR_CODE:'23146',DESCRIPCION_COLOR:'ORO ROSADO',MARCA:'VIZZANO',SIZE_RUN:'1',TALLE:'35 36 37 38 39 40',CANTIDAD:'1 2 3 3 2 1',BOXES:'14',PAIRS:'168'}}]}};
+ const resultado={estado:'COMPLETO',facturas:['3391/2025']},previews={PACKING_LIST:{registros:[{fila:2,errores:[],datos:{SHOP:'131600',STYLE:'6409.202',MATERIAL_CODE:'30579',COLOR_CODE:'23146',DESCRIPCION_COLOR:'ORO ROSADO',MARCA:'VIZZANO',SIZE_RUN:'1',TALLE:'35 36 37 38 39 40',CANTIDAD:'1 2 3 3 2 1',BOXES:'14',PAIRS:'168'}}]}};
  const a=prepararArchivoDeposito(resultado,previews,{cajas:14,pares:168});assert.equal(a.bloqueada,false);assert.equal(a.hojas[0].filas[0].MODELO,'6409-202-30579');assert.equal(a.hojas[1].filas[0].PRODUCTO,'6409.202.30579.23146');assert.equal(a.hojas[2].filas[0].CURVA,'1');assert.equal(a.hojas[2].filas[0]['COMPOSICION CURVA'],'35:1 36:2 37:3 38:3 39:2 40:1');
- const libro=XLSX.read(exportarDeposito(a),{type:'buffer',cellFormula:true});assert.deepEqual(libro.SheetNames,[...HOJAS.map(h=>h.nombre),'CODIGOS_ALFA']);for(const h of a.hojas){const ws=libro.Sheets[h.nombre],filas=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});assert.deepEqual(filas[0],h.columnas);assert.equal(filas.at(-1).at(-2),14);assert.equal(filas.at(-1).at(-1),168);const final=XLSX.utils.encode_cell({r:filas.length-1,c:h.columnas.length-1});assert(ws[final].f.startsWith('SUM('));}
+ const libro=XLSX.read(exportarDeposito(a),{type:'buffer',cellFormula:true});assert.deepEqual(libro.SheetNames,[...HOJAS.map(h=>h.nombre),'CODIGOS_ALFA','CLIENTE ADMINISTRACION']);for(const h of a.hojas){const ws=libro.Sheets[h.nombre],filas=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});assert.deepEqual(filas[0],h.columnas);assert.equal(filas.at(-1).at(-2),14);assert.equal(filas.at(-1).at(-1),168);const final=XLSX.utils.encode_cell({r:filas.length-1,c:h.columnas.length-1});assert(ws[final].f.startsWith('SUM('));}
  previews.PACKING_LIST.registros[0].datos.CANTIDAD='1 2 3 3 2';assert(prepararArchivoDeposito(resultado,previews,{cajas:14,pares:168}).bloqueada);
 });
