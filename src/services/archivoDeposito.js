@@ -6,7 +6,7 @@ const HOJAS=[
  {nombre:'PRODUCTOS POR COLOR Y CURVA',columnas:['MARCA','MODELO','CODIGO COLOR','COLOR','CURVA','COMPOSICION CURVA','CAJAS','PARES']}
 ];
 const HOJA_CODIGOS_ALFA={nombre:'CODIGOS_ALFA',columnas:['MARCA','CODIGO INTERNO','CODIGO ALFA','DETALLE','MODELO','CODIGO COLOR','COLOR','CURVA','COMPOSICION CURVA','CAJAS','PARES']};
-const HOJA_ADMINISTRACION={nombre:'CLIENTE ADMINISTRACION',columnas:['MARCA','MODELO','CAJAS','PARES']};
+const HOJA_ADMINISTRACION={nombre:'CLIENTE ADMINISTRACION',columnas:[...HOJA_CODIGOS_ALFA.columnas]};
 function agregarCodigosAlfa(archivo,resultado){
  if(!archivo?.hojas)return archivo;
  const origen=archivo.hojas.find(h=>h.nombre==='PRODUCTOS POR COLOR Y CURVA');if(!origen)return archivo;
@@ -58,10 +58,10 @@ function prepararArchivoDeposito(resultado,previews,total){
  }
  const archivo=agruparDeposito(filas,total);archivo.errores=[...new Set([...archivo.errores,...errores])];archivo.bloqueada=archivo.errores.length>0;
  archivo.nombre='Salida archivo Deposito - '+String(resultado.facturas?.[0]||'factura').replace(/[^A-Za-z0-9-]/g,'-')+'.xlsx';
- const nuevo=agregarCodigosAlfa(archivo,resultado),administracion=filas.filter(f=>f.CLIENTE==='131600'),grupos=new Map();
- for(const f of administracion){const clave=JSON.stringify([f.MARCA,f.MODELO]);if(!grupos.has(clave))grupos.set(clave,{MARCA:f.MARCA,MODELO:f.MODELO,CAJAS:0,PARES:0});const g=grupos.get(clave);g.CAJAS+=f.CAJAS;g.PARES+=f.PARES;}
- const registros=[...grupos.values()].sort((a,b)=>a.MARCA.localeCompare(b.MARCA,'es')||a.MODELO.localeCompare(b.MODELO,'es',{numeric:true}));
- return {...nuevo,version:3,hojas:[...nuevo.hojas,{...HOJA_ADMINISTRACION,filas:registros,total:{cajas:administracion.reduce((s,f)=>s+f.CAJAS,0),pares:administracion.reduce((s,f)=>s+f.PARES,0)}}]};
+ const nuevo=agregarCodigosAlfa(archivo,resultado),administracion=filas.filter(f=>f.CLIENTE==='131600');
+ const totalAdministracion={cajas:administracion.reduce((s,f)=>s+f.CAJAS,0),pares:administracion.reduce((s,f)=>s+f.PARES,0)};
+ const detalleAdministracion=agregarCodigosAlfa(agruparDeposito(administracion,totalAdministracion),resultado).hojas.find(h=>h.nombre==='CODIGOS_ALFA');
+ return {...nuevo,version:4,hojas:[...nuevo.hojas,{...HOJA_ADMINISTRACION,filas:detalleAdministracion.filas,total:totalAdministracion}]};
 }
 function exportarDeposito(archivo){
  if(!archivo||archivo.bloqueada)throw Object.assign(new Error('Revisá los datos del archivo de depósito antes de adjuntarlo.'),{status:422});

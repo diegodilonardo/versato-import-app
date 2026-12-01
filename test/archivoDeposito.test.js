@@ -8,17 +8,24 @@ const {prepararArchivoDeposito,exportarDeposito}=require('../src/services/archiv
 function packingCliente(cliente,cajas,material='30579'){return{fila:2,errores:[],datos:{SHOP:cliente,STYLE:'6409.202',MATERIAL_CODE:material,COLOR_CODE:'01',DESCRIPCION_COLOR:'NEGRO',MARCA:'VIZZANO',SIZE_RUN:'1',TALLE:'35 36',CANTIDAD:'1 1',BOXES:String(cajas),PAIRS:String(cajas*2)}};}
 test('CLIENTE ADMINISTRACION separa solo las cantidades de 131600 incluso si comparte modelo con otro cliente',()=>{
  const r={estado:'COMPLETO',facturas:['5130/2026']},p={PACKING_LIST:{registros:[packingCliente('131600',2),packingCliente('13950',10),packingCliente('131600',3),packingCliente('131600',1,'12345')]}};
- const a=prepararArchivoDeposito(r,p,{cajas:16,pares:32});assert.equal(a.bloqueada,false);assert.equal(a.version,3);assert.deepEqual(a.hojas[0].total,{cajas:16,pares:32});
- const h=a.hojas.at(-1);assert.equal(h.nombre,'CLIENTE ADMINISTRACION');assert.deepEqual(h.columnas,['MARCA','MODELO','CAJAS','PARES']);assert.deepEqual(h.total,{cajas:6,pares:12});assert.equal(h.filas.find(f=>f.MODELO==='6409-202-30579').CAJAS,5);
- const wb=XLSX.read(exportarDeposito(a),{type:'buffer',cellFormula:true}),ws=wb.Sheets[h.nombre];assert.equal(ws.C5.v,6);assert.equal(ws.D5.v,12);assert.equal(ws.C5.f,'SUM(C2:C3)');assert.equal(ws['!autofilter'].ref,'A1:D3');assert.equal(wb.SheetNames.length,5);
- const enriquecido=require('../src/services/archivoDeposito').agregarCodigosAlfa(a,r);assert.equal(enriquecido.version,3);assert.equal(enriquecido.hojas.at(-1).nombre,h.nombre);assert.equal(enriquecido.hojas.length,5);
+ const a=prepararArchivoDeposito(r,p,{cajas:16,pares:32});assert.equal(a.bloqueada,false);assert.equal(a.version,4);assert.deepEqual(a.hojas[0].total,{cajas:16,pares:32});
+ const h=a.hojas.at(-1);assert.equal(h.nombre,'CLIENTE ADMINISTRACION');assert.deepEqual(h.columnas,a.hojas.find(h=>h.nombre==='CODIGOS_ALFA').columnas);assert.deepEqual(h.total,{cajas:6,pares:12});assert.equal(h.filas.find(f=>f.MODELO==='6409-202-30579').CAJAS,5);
+ const wb=XLSX.read(exportarDeposito(a),{type:'buffer',cellFormula:true}),ws=wb.Sheets[h.nombre];assert.equal(ws.J5.v,6);assert.equal(ws.K5.v,12);assert.equal(ws.J5.f,'SUM(J2:J3)');assert.equal(ws['!autofilter'].ref,'A1:K3');assert.equal(wb.SheetNames.length,5);
+ const enriquecido=require('../src/services/archivoDeposito').agregarCodigosAlfa(a,r);assert.equal(enriquecido.version,4);assert.equal(enriquecido.hojas.at(-1).nombre,h.nombre);assert.equal(enriquecido.hojas.length,5);
 });
 test('Administración respeta los cambios de cliente y muestra cero cuando no hay stock asignado a 131600',()=>{
  const r={estado:'COMPLETO',facturas:['5130/2026']},p={PACKING_LIST:{registros:[packingCliente('131600',2),packingCliente('13950',3)]}},corregir=require('../src/services/correccionesClientes').aplicarCorreccionesClientes;
  const efectivos=corregir(p,[{anterior:'131600',nuevo:'907011'}]),a=prepararArchivoDeposito(r,efectivos,{cajas:5,pares:10});assert.equal(a.bloqueada,false);assert.deepEqual(a.hojas.at(-1).filas,[]);assert.deepEqual(a.hojas.at(-1).total,{cajas:0,pares:0});
- const ws=XLSX.read(exportarDeposito(a),{type:'buffer'}).Sheets['CLIENTE ADMINISTRACION'];assert.equal(ws.C3.v,0);assert.equal(ws.C3.f,'SUM(C2:C2)');
+ const ws=XLSX.read(exportarDeposito(a),{type:'buffer'}).Sheets['CLIENTE ADMINISTRACION'];assert.equal(ws.J3.v,0);assert.equal(ws.J3.f,'SUM(J2:J2)');
  const ingresados=prepararArchivoDeposito(r,corregir(p,[{anterior:'13950',nuevo:'131600'}]),{cajas:5,pares:10});assert.deepEqual(ingresados.hojas.at(-1).total,{cajas:5,pares:10});
  const invalido=structuredClone(p);delete invalido.PACKING_LIST.registros[0].datos.SHOP;assert(prepararArchivoDeposito(r,invalido,{cajas:5,pares:10}).bloqueada);
+});
+test('Administración conserva el detalle de códigos alfa, color y curva sin mezclar cantidades de otros clientes',()=>{
+ const r={estado:'COMPLETO',facturas:['5130/2026'],productos:{asignaciones:[{PRODUCTO:'6409.202.30579.01',SIZE_RUN:'1',estado:'ENCONTRADO',CODIGO:'001234',COD_ALFA:'ALFA-1'},{PRODUCTO:'6409.202.30579.01',SIZE_RUN:'2',estado:'ENCONTRADO',CODIGO:'005678',COD_ALFA:'ALFA-2'}]},comex:{masterData:{filas:[{cod_alfa:'ALFA-1',descripcion:'Detalle de curva 1'},{cod_alfa:'ALFA-2',descripcion:'Detalle de curva 2'}]}}};
+ const segunda=packingCliente('131600',3);segunda.datos.SIZE_RUN='2';segunda.datos.TALLE='37';segunda.datos.CANTIDAD='2';
+ const p={PACKING_LIST:{registros:[packingCliente('131600',2),packingCliente('13950',10),segunda]}},a=prepararArchivoDeposito(r,p,{cajas:15,pares:30}),h=a.hojas.at(-1);
+ assert.equal(h.filas.length,2);assert.deepEqual(h.filas.map(f=>[f['CODIGO INTERNO'],f['CODIGO ALFA'],f.DETALLE,f['CODIGO COLOR'],f.CURVA,f.CAJAS]),[['001234','ALFA-1','Detalle de curva 1','01','1',2],['005678','ALFA-2','Detalle de curva 2','01','2',3]]);
+ const ws=XLSX.read(exportarDeposito(a),{type:'buffer'}).Sheets[h.nombre];assert.equal(ws.B2.t,'s');assert.equal(ws.B2.v,'001234');assert.equal(ws.F2.v,'01');assert.equal(ws.J5.v,5);assert.equal(ws.K5.v,10);
 });
 test('CODIGOS_ALFA conserva cantidades, códigos textuales y códigos propuestos sin inventar internos',()=>{
  const {agregarCodigosAlfa,HOJA_CODIGOS_ALFA}=require('../src/services/archivoDeposito');
