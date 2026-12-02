@@ -7,8 +7,9 @@ let ejecucionProgramada=null,temporizadorPrograma,consultandoPrograma=false;
 try { guardada=JSON.parse(localStorage.getItem('versato-stock')||'null'); } catch {}
 function estado(t){ $('estado')?.remove(); let p=document.getElementById('estado-stock');if(!p){p=document.createElement('p');p.id='estado-stock';p.role='status';$('actualizar').parentNode.append(p);}p.textContent=t; }
 function seleccion(id){return [...$(id).querySelectorAll('input:checked')].map(i=>i.value);}
+function seleccionCompleta(){return ['depositos','marcas','listas'].every(id=>seleccion(id).length>0);}
 function parametros(){return new URLSearchParams({depositos:seleccion('depositos').join(','),marcas:seleccion('marcas').join(','),listas:seleccion('listas').join(','),buscar:$('buscar').value,tipo:$('tipo').value,separar:$('separar').value});}
-function invalidar(){solicitud++;parametrosExportar=null;$('resultados').hidden=true;$('exportar').disabled=true;}
+function invalidar(){solicitud++;parametrosExportar=null;$('resultados').hidden=true;$('exportar').disabled=true;$('generar').disabled=false;}
 async function pedir(url,opciones){const r=await fetch(url,opciones);const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo completar la operación.');return d;}
 async function cargar(actualizar=false){
  $('actualizar').disabled=true;estado(actualizar?'Descargando y validando stock desde FTP…':'Consultando stock guardado…');
@@ -22,13 +23,16 @@ async function cargar(actualizar=false){
   if(guardada&&!actualizar){$('separar').value=guardada.separar||'si';$('tipo').value=guardada.tipo||'';$('buscar').value=guardada.buscar||'';}
   estado(`${numero(d.registros)} registros · Stock actualizado: ${new Date(d.fecha).toLocaleString('es-AR')}. Elegí depósitos, marcas y listas para armar la grilla.`);
   invalidar();
+  if(seleccionCompleta())await generar();
  }catch(e){estado(e.message);}finally{$('actualizar').disabled=false;}
 }
 async function generar(p=0){
- const n=++solicitud, q=parametros();q.set('pagina',p);$('generar').disabled=true;estado('Armando grilla y consultando los precios de Presea…');
+ clearTimeout(demora);
+ if(!seleccionCompleta()){invalidar();estado('Seleccioná al menos un depósito, una marca y una lista de precios para habilitar la descarga.');return;}
+ const n=++solicitud, q=parametros();q.set('pagina',p);parametrosExportar=null;$('exportar').disabled=true;$('generar').disabled=true;estado('Armando grilla y consultando los precios de Presea…');
  try{
   const d=await pedir('/api/stock/grilla?'+q);if(n!==solicitud)return;
-  pagina=p;parametrosExportar=parametros().toString();$('resultados').hidden=false;
+  pagina=p;parametrosExportar=d.total?parametros().toString():null;$('resultados').hidden=false;
   $('exportar').disabled=exportando||!d.total;
   $('totales').replaceChildren();
   for(const [texto,v]of [['Grupos',d.resumen.grupos],['Módulos',d.resumen.modulos],['Total pares',d.resumen.pares],['Productos sin precio',d.resumen.sinPrecio]]){const c=document.createElement('div'),l=document.createElement('span'),b=document.createElement('strong');l.textContent=texto;b.textContent=numero(v);c.append(l,b);$('totales').append(c);}
@@ -49,7 +53,7 @@ async function generar(p=0){
   }
   $('pagina').textContent=`Página ${p+1} de ${Math.max(1,Math.ceil(d.total/50))}`;$('anterior').disabled=p===0;$('siguiente').disabled=(p+1)*50>=d.total;
   estado(d.total?`${numero(d.total)} grupos. La descarga incluye todos los resultados, separados por marca y lista, con cada código de producto.`:'No hay existencias para esta selección.');
- }catch(e){if(n===solicitud){invalidar();estado(e.message);}}finally{$('generar').disabled=false;}
+ }catch(e){if(n===solicitud){invalidar();estado(e.message);}}finally{if(n===solicitud)$('generar').disabled=false;}
 }
 $('actualizar').onclick=()=>cargar(true);
 $('generar').onclick=()=>generar();
@@ -92,6 +96,7 @@ async function guardarVista(actualizar){
   vistas=[...vistas.filter(a=>a.id!==v.id),v];pintarVistas(v.id);$('vista-nombre').value=v.nombre;
   guardada=c;try{localStorage.setItem('versato-stock',JSON.stringify(c));}catch{}
   $('vista-estado').textContent=`Vista «${v.nombre}» ${actualizar?'actualizada':'guardada'} en la app.`;
+  await generar();
  }catch(e){$('vista-estado').textContent=e.message;}finally{$('guardar').disabled=false;botonesVista();}
 }
 $('guardar').onclick=()=>guardarVista(false);
