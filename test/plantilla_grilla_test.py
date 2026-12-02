@@ -63,6 +63,31 @@ class PlantillaTest(unittest.TestCase):
             if parte.endswith(('.xml','.rels')):
                 ET.fromstring(data)
 
+    def test_posicion_grafica_de_fotos_coincide_con_su_fila_en_otros_visores(self):
+        foto = io.BytesIO()
+        Image.new('RGB', (100, 60), 'white').save(foto, format='PNG')
+        datos = {'fotos': {self.fila['productoFoto']: {
+            'dataUrl': 'data:image/png;base64,' + base64.b64encode(foto.getvalue()).decode(),
+            'width': 100, 'height': 60}}}
+        contenido = p.render_libro(self.original, datos, '03', [self.fila, {**self.fila, 'codigo': '456'}])
+        with zipfile.ZipFile(io.BytesIO(contenido)) as z:
+            partes = {n: z.read(n) for n in z.namelist()}
+        dibujo = ET.fromstring(partes['xl/drawings/drawing1.xml'])
+        self.assertEqual(len(dibujo), 2)
+        posiciones = []
+        for i, anchor in enumerate(dibujo):
+            desde = anchor.find('d:from', p.NS)
+            transformacion = anchor.find('.//a:xfrm', p.NS)
+            esperada = round((60 + i * 129.95) * 12700) + int(desde.find('d:rowOff', p.NS).text)
+            self.assertEqual(int(transformacion.find('a:off', p.NS).get('y')), esperada)
+            self.assertEqual(int(transformacion.find('a:off', p.NS).get('x')), 247650 + int(desde.find('d:colOff', p.NS).text))
+            self.assertEqual(int(transformacion.find('a:ext', p.NS).get('cy')), 60 * 9525)
+            posiciones.append(esperada)
+        self.assertGreater(posiciones[1], posiciones[0])
+        antes = dict(partes)
+        p.normalizar_posiciones_imagenes(partes)
+        self.assertEqual(partes, antes)
+
     def test_sin_consultas_obsoletas_que_excel_intenta_reparar(self):
         libro=self.libro([self.fila])
         self.assertFalse(any(p.startswith('xl/queryTables/') for p in libro))

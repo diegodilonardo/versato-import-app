@@ -241,12 +241,69 @@ def render_libro(original, datos, lista, filas):
                 return re.sub(r'\s*/?>$', lambda fin: ' zoomScale="100" zoomScaleNormal="100"' + fin.group(), tag)
             xml = re.sub(r'<sheetView\b[^>]*>', zoom_vista, xml)
             partes[parte] = xml.encode('utf-8')
+    normalizar_posiciones_imagenes(partes)
     optimizar_imagenes(partes)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as z:
         for p, b in partes.items():
             z.writestr(p, b)
     return buffer.getvalue()
+
+
+def normalizar_posiciones_imagenes(partes):
+    """Sincronizar el anclaje de celda y la posición gráfica absoluta de cada foto.
+
+    Las fotos clonadas conservaban a:xfrm/a:off de la fila de la plantilla.
+    No todos los lectores resuelven igual esa contradicción del dibujo.
+    """
+    for nombre, contenido in list(partes.items()):
+        if not re.fullmatch(r'xl/worksheets/sheet\d+\.xml', nombre):
+            continue
+        hoja = ET.fromstring(contenido)
+        relaciones = posixpath.join(posixpath.dirname(nombre), '_rels', posixpath.basename(nombre) + '.rels')
+        if relaciones not in partes:
+            continue
+        destinos = {r.get('Id'): r.get('Target') for r in ET.fromstring(partes[relaciones])
+                    if r.get('Type', '').endswith('/drawing') and r.get('TargetMode') != 'External'}
+        formato = hoja.find('s:sheetFormatPr', NS)
+        alto = float(formato.get('defaultRowHeight', '15')) if formato is not None else 15
+        alturas = {int(r.get('r')) - 1: (0 if r.get('hidden') == '1' else float(r.get('ht', alto)))
+                   for r in hoja.findall('s:sheetData/s:row', NS)}
+        columnas = hoja.findall('s:cols/s:col', NS)
+        def ancho_columna(indice):
+            c = next((c for c in columnas if int(c.get('min')) <= indice + 1 <= int(c.get('max'))), None)
+            if c is not None and c.get('hidden') == '1':
+                return 0
+            ancho = float(c.get('width', '8.43')) if c is not None else 8.43
+            return int((256 * ancho + int(128 / 7)) / 256 * 7) * 9525
+        for referencia in hoja.findall('s:drawing', NS):
+            destino = destinos.get(referencia.get('{' + R + '}id'))
+            if not destino:
+                continue
+            dibujo_nombre = posixpath.normpath(posixpath.join(posixpath.dirname(nombre), destino)) if not destino.startswith('/') else destino.lstrip('/')
+            dibujo = ET.fromstring(partes[dibujo_nombre])
+            max_fila = max((int(v.text) for v in dibujo.findall('.//d:row', NS)), default=0)
+            posiciones_y = [0]
+            for fila in range(max_fila + 1):
+                posiciones_y.append(posiciones_y[-1] + round(alturas.get(fila, alto) * 12700))
+            def posicion(marcador):
+                col = int(marcador.find('d:col', NS).text)
+                fila = int(marcador.find('d:row', NS).text)
+                return (sum(ancho_columna(i) for i in range(col)) + int(marcador.find('d:colOff', NS).text),
+                        posiciones_y[fila] + int(marcador.find('d:rowOff', NS).text))
+            for anchor in dibujo:
+                desde, hasta = anchor.find('d:from', NS), anchor.find('d:to', NS)
+                if desde is None or hasta is None:
+                    continue
+                x, y = posicion(desde)
+                derecha, abajo = posicion(hasta)
+                for transformacion in anchor.findall('.//d:pic/d:spPr/a:xfrm', NS):
+                    off, ext = transformacion.find('a:off', NS), transformacion.find('a:ext', NS)
+                    if off is not None:
+                        off.set('x', str(x)); off.set('y', str(y))
+                    if ext is not None:
+                        ext.set('cx', str(max(1, derecha - x))); ext.set('cy', str(max(1, abajo - y)))
+            partes[dibujo_nombre] = ET.tostring(dibujo, encoding='utf-8', xml_declaration=True)
 
 
 def imagen_excel(contenido, extension):
