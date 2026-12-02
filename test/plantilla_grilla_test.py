@@ -42,12 +42,34 @@ class PlantillaTest(unittest.TestCase):
             for tag in ['cols','sheetProtection','pageSetup','headerFooter']:
                 patron='<'+tag+r'\b.*?(?:/>|</'+tag+'>)'
                 x=re.search(patron,a,re.S); y=re.search(patron,b,re.S)
-                self.assertEqual(x.group() if x else None,y.group() if y else None)
+                esperado = x.group() if x else None
+                if tag == 'sheetProtection' and esperado:
+                    esperado = re.sub(r'\sobjects="[^"]*"', '', esperado)
+                self.assertEqual(esperado,y.group() if y else None)
         for parte,data in libro.items():
             if re.fullmatch(r'xl/worksheets/sheet\d+\.xml',parte):
                 for vista in ET.fromstring(data).findall('s:sheetViews/s:sheetView',{'s':p.S}):
                     self.assertEqual(vista.get('zoomScale'),'100')
                     self.assertEqual(vista.get('zoomScaleNormal'),'100')
+
+    def test_fotos_sin_bloqueo_de_objetos_con_celdas_y_contrasenas_protegidas(self):
+        libro = self.libro([self.fila])
+        verificadas = 0
+        for nombre, contenido in libro.items():
+            if not re.fullmatch(r'xl/worksheets/sheet\d+\.xml', nombre):
+                continue
+            anterior = ET.fromstring(self.original[nombre]).find('s:sheetProtection', p.NS)
+            actual = ET.fromstring(contenido).find('s:sheetProtection', p.NS)
+            if anterior is None:
+                self.assertIsNone(actual)
+                continue
+            esperado = dict(anterior.attrib)
+            esperado.pop('objects', None)
+            self.assertEqual(actual.attrib, esperado)
+            self.assertNotIn('objects', actual.attrib)
+            verificadas += 1
+        self.assertGreater(verificadas, 0)
+        self.assertEqual(libro['xl/styles.xml'], self.original['xl/styles.xml'])
 
     def test_datos_precios_y_tablas_sin_productos_anteriores(self):
         libro=self.libro([self.fila], '04'); ns={'s':p.S}

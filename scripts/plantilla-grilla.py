@@ -243,6 +243,10 @@ def render_libro(original, datos, lista, filas):
                 tag = re.sub(r'\szoomScale(?:Normal|PageLayoutView|SheetLayoutView)?="[^"]*"', '', m.group())
                 return re.sub(r'\s*/?>$', lambda fin: ' zoomScale="100" zoomScaleNormal="100"' + fin.group(), tag)
             xml = re.sub(r'<sheetView\b[^>]*>', zoom_vista, xml)
+            # Igual que la grilla manual que muestra las fotos en Excel de iPhone:
+            # conservar la protección de celdas y su contraseña, sin bloquear objetos.
+            xml = re.sub(r'<sheetProtection\b[^>]*>',
+                         lambda m: re.sub(r'\sobjects="[^"]*"', '', m.group()), xml)
             partes[parte] = xml.encode('utf-8')
     normalizar_posiciones_imagenes(partes)
     optimizar_imagenes(partes)
