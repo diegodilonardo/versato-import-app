@@ -13,6 +13,7 @@ import re
 import sys
 import zipfile
 import hashlib
+import uuid
 import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -23,7 +24,9 @@ A = 'http://schemas.openxmlformats.org/drawingml/2006/main'
 R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 P = 'http://schemas.openxmlformats.org/package/2006/relationships'
 NS = {'s': S, 'd': D, 'a': A, 'r': R}
-for prefix, uri in [('xdr', D), ('a', A), ('r', R)]:
+for prefix, uri in [('', P), ('xdr', D), ('a', A), ('r', R),
+                    ('a14', 'http://schemas.microsoft.com/office/drawing/2010/main'),
+                    ('a16', 'http://schemas.microsoft.com/office/drawing/2014/main')]:
     ET.register_namespace(prefix, uri)
 
 MARCAS = ['VIZZANO', 'MODARE', 'MOLECA', 'MOLEKINHA', 'MOLEKINHO', 'BEIRA_RIO', 'BR_SPORT', 'ACTVITTA']
@@ -295,6 +298,15 @@ def normalizar_posiciones_imagenes(partes):
                 desde, hasta = anchor.find('d:from', NS), anchor.find('d:to', NS)
                 if desde is None or hasta is None:
                     continue
+                props = anchor.find('.//d:cNvPr', NS)
+                if props is not None:
+                    props.set('name', 'Imagen ' + props.get('id', ''))
+                    blip = anchor.find('.//a:blip', NS)
+                    identidad = dibujo_nombre + '/' + props.get('id', '') + '/' + (blip.get('{' + R + '}embed', '') if blip is not None else '')
+                    for creation in props.findall('.//{http://schemas.microsoft.com/office/drawing/2014/main}creationId'):
+                        creation.set('id', '{' + str(uuid.uuid5(uuid.NAMESPACE_URL, identidad)).upper() + '}')
+                    if blip is not None and blip.get('{' + R + '}embed'):
+                        blip.attrib.pop('{' + R + '}link', None)
                 x, y = posicion(desde)
                 derecha, abajo = posicion(hasta)
                 for transformacion in anchor.findall('.//d:pic/d:spPr/a:xfrm', NS):

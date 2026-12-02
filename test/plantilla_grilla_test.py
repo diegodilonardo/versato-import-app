@@ -84,6 +84,12 @@ class PlantillaTest(unittest.TestCase):
             self.assertEqual(int(transformacion.find('a:ext', p.NS).get('cy')), 60 * 9525)
             posiciones.append(esperada)
         self.assertGreater(posiciones[1], posiciones[0])
+        ids = [e.get('id') for e in dibujo.findall('.//{http://schemas.microsoft.com/office/drawing/2014/main}creationId')]
+        self.assertEqual(len(ids), 2)
+        self.assertEqual(len(set(ids)), 2)
+        rel_xml = partes['xl/drawings/_rels/drawing1.xml.rels'].decode()
+        self.assertIn('<Relationships xmlns="' + p.P + '">', rel_xml)
+        self.assertNotIn('ns0:Relationship', rel_xml)
         antes = dict(partes)
         p.normalizar_posiciones_imagenes(partes)
         self.assertEqual(partes, antes)
