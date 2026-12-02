@@ -71,6 +71,25 @@ class PlantillaTest(unittest.TestCase):
         self.assertGreater(verificadas, 0)
         self.assertEqual(libro['xl/styles.xml'], self.original['xl/styles.xml'])
 
+    def test_pedido_solo_enteros_de_cero_al_stock_de_cada_fila(self):
+        libro = self.libro([{**self.fila, 'marca': m.replace('_', ' ')} for m in p.MARCAS])
+        for i in range(1, 9):
+            root = ET.fromstring(libro[f'xl/worksheets/sheet{i}.xml'])
+            reglas = root.findall('s:dataValidations/s:dataValidation', p.NS)
+            regla = next(r for r in reglas if r.get('sqref') == 'I3:I3')
+            self.assertEqual(regla.get('type'), 'whole')
+            self.assertEqual(regla.get('operator'), 'between')
+            self.assertEqual(regla.get('errorStyle'), 'stop')
+            self.assertEqual(regla.get('showErrorMessage'), '1')
+            self.assertEqual(regla.find('s:formula1', p.NS).text, '0')
+            self.assertEqual(regla.find('s:formula2', p.NS).text, 'IF(ISNUMBER(N3),H3,0)')
+        libro = self.libro([self.fila, {**self.fila, 'cantidad': 2, 'codigo': '456'}])
+        root = ET.fromstring(libro['xl/worksheets/sheet1.xml'])
+        regla = root.find('s:dataValidations/s:dataValidation', p.NS)
+        self.assertEqual(regla.get('sqref'), 'I3:I4')
+        # H3 y N3 son referencias relativas: Excel usa H4/N4 en la segunda fila.
+        self.assertNotIn('$', regla.find('s:formula2', p.NS).text)
+
     def test_datos_precios_y_tablas_sin_productos_anteriores(self):
         libro=self.libro([self.fila], '04'); ns={'s':p.S}
         root=ET.fromstring(libro['xl/worksheets/sheet1.xml'])

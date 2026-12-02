@@ -152,7 +152,19 @@ def render_libro(original, datos, lista, filas):
         xml = reemplazar_datos(xml, cabeceras + ''.join(celdas))
         xml = re.sub(r'<dimension ref="[^"]+"', f'<dimension ref="B1:P{ultimo}"', xml)
         xml = re.sub(r'sqref="I3:I\d+"', f'sqref="I3:I{ultimo}"', xml)
-        xml = xml.replace('<formula1>H3</formula1>', '<formula1>IF(ISNUMBER(N3),H3,0)</formula1>')
+        # PEDIDO (I): cantidades enteras de 0 al stock (H) de cada fila.
+        # Mantener la condición existente que impide pedir artículos sin precio.
+        def validar_pedido(m):
+            tag = m.group()
+            if not re.search(r'\bsqref="I3:I\d+"', tag):
+                return tag
+            return (f'<dataValidation type="whole" operator="between" errorStyle="stop" '
+                    f'allowBlank="1" showInputMessage="1" showErrorMessage="1" '
+                    f'promptTitle="Cantidad a pedir" prompt="Ingresá una cantidad entera entre 0 y el stock disponible de esta fila." '
+                    f'errorTitle="CANTIDAD NO VÁLIDA" error="El pedido debe ser entero, no puede ser negativo ni superar el stock disponible. Si el producto no tiene precio, solo se admite 0." '
+                    f'sqref="I3:I{ultimo}"><formula1>0</formula1>'
+                    f'<formula2>IF(ISNUMBER(N3),H3,0)</formula2></dataValidation>')
+        xml = re.sub(r'<dataValidation\b[^>]*>.*?</dataValidation>', validar_pedido, xml, flags=re.S)
         partes[parte] = xml.encode('utf-8')
         partes[drawing_part] = ET.tostring(dibujo, encoding='utf-8', xml_declaration=True)
         partes[rel_part] = ET.tostring(rels, encoding='utf-8', xml_declaration=True)
