@@ -407,7 +407,7 @@ body select:disabled{background-color:#f1f4ed!important;color:#788675;border-col
 .precios-zona{white-space:nowrap;padding:6px 10px;border-radius:20px;background:#edf3e7;color:#42664c;font-size:12px}
 .precios-programados-form{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .precios-programados-form label{display:flex;flex-direction:column;gap:8px;font-size:14px;max-width:420px;flex:1 1 280px}
-.stock-programacion .precios-programados-form input{width:100%;min-width:0;box-sizing:border-box;height:44px;border:1px solid #bdcdb5;border-radius:8px;padding:10px 12px;background:#fff;color:#25483e;font:inherit}
+.precios-programados-form input{width:100%;min-width:0;box-sizing:border-box;height:44px;border:1px solid #bdcdb5;border-radius:8px;padding:10px 12px;background:#fff;color:#25483e;font:inherit}
 .precios-programados-form input:focus{outline:2px solid #abc798;outline-offset:2px}
 .precios-programados-form small{font-size:12px;color:#6c7e74;line-height:1.5}
 .precios-programados-form button{width:auto;min-height:44px;padding:10px 18px;font-size:14px}

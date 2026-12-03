@@ -5,7 +5,7 @@
  <meta name="viewport" content="width=device-width, initial-scale=1">
  <title>Stock Â· Versato</title>
  <link rel="stylesheet" href="/styles.css?v=20261203-precios">
- <script src="/stock.js?v=20261202-descarga-vistas" defer></script>
+ <script src="/stock.js?v=20261203-precios-ubicacion" defer></script>
 </head>
 <body>
 <header><a href="/importaciones" class="brand">versato<span> / import</span></a><nav aria-label="NavegaciÃ³n principal"><a href="/importaciones">Importaciones</a><a href="/historial">Historial</a><a href="/consultas">Consultas</a><a href="/clientes">Maestro de clientes</a><a href="/stock" aria-current="page">Stock</a><a href="/precios">Precios</a><a href="/fotos">Fotos</a><a href="/logicas" target="_blank" rel="noopener">LÃ³gicas y controles â†—</a></nav><span class="badge">Local</span></header>
@@ -27,12 +27,8 @@
    <p id="stock-vista-estado" class="muted" role="status">Se guardan los filtros. Al abrir una vista se consultan el stock y los precios disponibles en la app.</p>
   </div>
   <details class="stock-programacion"><summary>PublicaciÃ³n automÃ¡tica de vistas</summary>
-   <p class="muted">El stock se actualiza en backend cada 10 minutos y antes de emitir cada grilla. Los precios se toman de SQL y se actualizan en los horarios configurados abajo. Horarios de Argentina.</p>
-   <section class="precios-programados" aria-labelledby="stock-precios-titulo">
-    <div class="precios-programados-encabezado"><div><h3 id="stock-precios-titulo">Precios de Presea</h3><p>Actualización diaria para todas las vistas. Las grillas utilizan la última copia disponible.</p></div><span class="precios-zona">Hora de Argentina</span></div>
-    <div class="precios-programados-form"><label for="stock-precios-horarios">Horarios de actualización<input id="stock-precios-horarios" value="06:00, 14:00" placeholder="06:00, 14:00" aria-describedby="stock-precios-ayuda"><small id="stock-precios-ayuda">Separá los horarios con comas. Ejemplo: 06:00, 14:00.</small></label><button id="stock-precios-guardar" data-permiso="stock.programar" type="button">Guardar horarios</button></div>
-    <div id="stock-precios-estado" class="precios-programados-estado" role="status" aria-live="polite"></div>
-   </section>
+   <p class="muted">El stock se actualiza en backend cada 10 minutos y antes de emitir cada grilla. Los precios se toman de la copia guardada; sus horarios de actualización se configuran en Precios. Horarios de Argentina.</p>
+   <p id="stock-precios-resumen" class="muted" role="status"></p>
    <div class="programa-form">
     <label class="programa-check"><input id="stock-programa-activa" type="checkbox"> ProgramaciÃ³n activa</label>
     <label class="programa-destino">Carpeta de destino<input id="stock-programa-destino" placeholder="C:\Grillas o \\servidor\carpeta" maxlength="1024"></label>

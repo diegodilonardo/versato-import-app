@@ -692,5 +692,5 @@ Implementación opcional mediante `AUTH_ENABLED=true`, con cinco perfiles, permi
 
 ### Precios de las grillas
 
-La pantalla Stock permite configurar horarios diarios de descarga de precios de Presea (por defecto 06:00 y 14:00, hora argentina). La configuracion y el estado se conservan en SQL, en DocumentosApp, clave programacion-precios-stock. Requiere permiso stock.programar para editar.
+La pantalla Precios permite configurar horarios diarios de descarga de precios de Presea (por defecto 06:00 y 14:00, hora argentina). La configuracion y el estado se conservan en SQL, en DocumentosApp, clave programacion-precios-stock. Requiere permiso precios.editar para editar.
 El backend actualiza los precios sin navegador abierto. Si no existe copia inicial, intenta descargarla; si falla, conserva la copia anterior y reintenta a los 10 minutos. Cada emision manual o automatica actualiza el stock desde FTP y utiliza la ultima copia de precios guardada en SQL, sin volver a descargar los precios. La pantalla muestra fecha de la copia y errores de actualizacion.

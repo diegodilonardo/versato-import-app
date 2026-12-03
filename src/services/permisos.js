@@ -19,7 +19,7 @@ function permisoRuta(metodo,ruta){
  if(['/','/logicas','/logicas.html','/cuenta','/cuenta.html'].includes(p))return 'sesion';
  if(p==='/usuarios'||p==='/usuarios.html'||p.startsWith('/api/admin/'))return 'administrar';
  if(p==='/stock'||p==='/stock.html'||p.startsWith('/api/stock')){
-  if(!lectura&&/\/programacion$|\/ejecutar$|\/precios-programacion$/.test(p))return 'stock.programar';
+  if(!lectura&&/\/programacion$|\/ejecutar$/.test(p))return 'stock.programar';
   return lectura?'stock.ver':'stock.editar';
  }
  if(p==='/precios'||p==='/precios.html'||p.startsWith('/api/precios')){
