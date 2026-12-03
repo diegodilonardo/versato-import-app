@@ -417,3 +417,4 @@ body select:disabled{background-color:#f1f4ed!important;color:#788675;border-col
 .precios-programados-estado strong{font-size:14px;font-weight:600;color:#25483e}
 .precios-programados-error{grid-column:1/-1;margin:0;padding:10px 12px;border-radius:8px;background:#fff4e6;color:#885213;font-size:13px}
 @media(max-width:650px){.precios-programados{padding:16px}.precios-programados-encabezado{flex-direction:column}.precios-programados-form{align-items:stretch}.precios-programados-form label{max-width:none}.precios-programados-form button{width:100%}.precios-programados-estado{grid-template-columns:1fr}}
+.precios-programados-form input[type=checkbox]{width:18px;height:18px;min-width:18px;min-height:0;padding:0;margin:0 8px 0 0;vertical-align:middle;accent-color:#214d3f}

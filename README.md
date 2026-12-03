@@ -694,3 +694,7 @@ Implementación opcional mediante `AUTH_ENABLED=true`, con cinco perfiles, permi
 
 La pantalla Precios permite configurar horarios diarios de descarga de precios de Presea (por defecto 06:00 y 14:00, hora argentina). La configuracion y el estado se conservan en SQL, en DocumentosApp, clave programacion-precios-stock. Requiere permiso precios.editar para editar.
 El backend actualiza los precios sin navegador abierto. Si no existe copia inicial, intenta descargarla; si falla, conserva la copia anterior y reintenta a los 10 minutos. Cada emision manual o automatica actualiza el stock desde FTP y utiliza la ultima copia de precios guardada en SQL, sin volver a descargar los precios. La pantalla muestra fecha de la copia y errores de actualizacion.
+
+### Sincronizacion automatica de fotos
+
+Fotos permite activar o desactivar la sincronizacion de las ubicaciones activas y configurar una frecuencia de 15 a 1440 minutos (por defecto 60). Se ejecuta en backend mientras la app esta iniciada; no depende del navegador ni de generar una grilla. Configuracion y ultimo resultado se guardan en SQL, clave programacion-imagenes de DocumentosApp. Editar requiere fotos.editar. Si hay una sincronizacion en curso, espera a que termine. Conserva las imagenes anteriores ante errores, sin borrar los originales.
