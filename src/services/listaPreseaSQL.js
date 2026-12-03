@@ -31,7 +31,7 @@ async function descargarCopia() {
       }
     }
   });
-  if (!origen.disponible) throw Object.assign(new Error('No se pudo descargar o validar la lista de Presea. La copia guardada sigue disponible.'), { status: 502 });
+  if (!origen.disponible) throw Object.assign(new Error('No se pudo descargar o validar la lista de Presea. La copia guardada sigue disponible. '+(origen.detalle||'')), { status: 502 });
   const contenido = await promisify(gzip)(Buffer.concat(bloques, origen.bytes));
   const pool = await conectar();
   const fecha = new Date(origen.fecha);
