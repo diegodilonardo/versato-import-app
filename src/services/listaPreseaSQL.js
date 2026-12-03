@@ -17,7 +17,7 @@ async function leerCopia(incluirContenido = false) {
   }
 }
 
-async function actualizarCopia() {
+async function descargarCopia() {
   await leerCopia();
   const bloques = [];
   let registros = 0;
@@ -54,6 +54,12 @@ async function compararCopia(comparador) {
     for await (const linea of lineas) comparador.linea(linea);
     return { ...comparador.resultado(), fecha: copia.fecha, huella: copia.huella };
   } finally { flujo.destroy(); }
+}
+
+let actualizando;
+function actualizarCopia() {
+  if (!actualizando) actualizando = descargarCopia().finally(() => { actualizando = null; });
+  return actualizando;
 }
 
 module.exports = { leerCopia, actualizarCopia, compararCopia };

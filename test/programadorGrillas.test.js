@@ -1,4 +1,4 @@
-const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs/promises');const path=require('node:path');const os=require('node:os');const cron=require('../src/services/cronGrillas');const {crear,publicar}=require('../src/services/programadorGrillas');
+const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs/promises');const path=require('node:path');const os=require('node:os');const cron=require('../src/services/cronGrillas');const {crear:crearReal,publicar}=require('../src/services/programadorGrillas');const crear=(opciones)=>crearReal({precios:{actualizarCopia:async()=>{}},...opciones});
 test('cron respeta Argentina, días de semana, límites y año bisiesto',()=>{
  assert.equal(cron.siguiente('0 8 * * 1-5',new Date('2026-11-20T12:00:00Z')),'2026-11-23T11:00:00.000Z');
  assert.equal(cron.siguiente('0 0 29 2 *',new Date('2026-11-20T12:00:00Z')),'2028-02-29T03:00:00.000Z');
@@ -50,4 +50,14 @@ test('cada generación consulta FTP aunque no hayan pasado diez minutos',async()
  const v={id:'fresca',revision:'1',nombre:'Fresca',configuracion:{depositos:['7'],marcas:['VIZZANO'],listas:['03']},programacion:{activa:false,cron:'*/5 * * * *',destino:dir,soloCambios:false}};
  const s=crear({archivo:path.join(dir,'estado.json'),ahora:()=>new Date('2026-11-24T12:00:00Z'),vistas:{leer:()=>[v]},stock:{actualizar:async()=>{consultas++;},generar:async()=>({filas:[]})},exportador:{exportar:async()=>({nombre:'fresca.xlsx',buffer:Buffer.from('ok')})}});
  try{await s.ciclo();assert.equal(consultas,1);await s.ejecutar(v.id,v.revision);await s.ciclo();assert.equal(consultas,2);await s.ejecutar(v.id,v.revision);await s.ciclo();assert.equal(consultas,3);}finally{for(const f of await fs.readdir(dir))await fs.rm(path.join(dir,f));await fs.rmdir(dir);}
+});
+
+test('actualiza precios cada diez minutos y antes de publicar; conserva archivo si falla Presea',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'precios-frescos-'));let ahora=new Date('2026-12-03T12:00:00Z'),consultas=0,fallar=false,exports=0;
+ const v={id:'v',revision:'1',nombre:'Vista',configuracion:{depositos:['7'],marcas:['BEIRA RIO'],listas:['03']},programacion:{activa:false,cron:'*/5 * * * *',destino:dir,soloCambios:false}};
+ const s=crear({archivo:path.join(dir,'estado.json'),ahora:()=>ahora,vistas:{leer:()=>[v]},stock:{actualizar:async()=>{},generar:async()=>({filas:[]})},precios:{actualizarCopia:async()=>{consultas++;if(fallar)throw Error('No se pudo actualizar Presea');}},exportador:{exportar:async()=>{exports++;return {nombre:'vista.xlsx',buffer:Buffer.from('vigente')};}}});
+ try{await s.ciclo();assert.equal(consultas,1);await s.ejecutar('v','1');await s.ciclo();assert.equal(consultas,2);assert.equal(exports,1);
+ ahora=new Date('2026-12-03T12:10:00Z');await s.ciclo();assert.equal(consultas,3);
+ fallar=true;await s.ejecutar('v','1');await s.ciclo();assert.equal(exports,1);assert.equal((await s.estado()).vistas[0].estado,'Error');assert.match((await s.estado()).vistas[0].error,/Presea/);assert.equal(await fs.readFile(path.join(dir,'vista.xlsx'),'utf8'),'vigente');
+ }finally{for(const f of await fs.readdir(dir))await fs.rm(path.join(dir,f));await fs.rmdir(dir);}
 });

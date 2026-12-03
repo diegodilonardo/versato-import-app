@@ -550,7 +550,7 @@ app.get('/api/stock/grilla', async(req,res,next)=>{try{
  res.set('Cache-Control','no-store').json({...resto,total:grupos.length,pagina,grupos:grupos.slice(pagina*50,pagina*50+50)});
 }catch(e){next(e);}});
 app.get('/api/stock/excel', async(req,res,next)=>{try{
- const stock=require('./services/stock');await stock.actualizar();const datos=await stock.generar(req.query);
+ const stock=require('./services/stock');await stock.actualizar();await require('./services/listaPreseaSQL').actualizarCopia();const datos=await stock.generar(req.query);
  const contenido=await require('./services/grillaVendedores').exportar(datos,req.query);
  res.set('Content-Type',contenido.tipo).attachment(contenido.nombre).send(contenido.buffer);
 }catch(e){next(e);}});

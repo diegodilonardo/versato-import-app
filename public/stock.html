@@ -27,7 +27,7 @@
    <p id="stock-vista-estado" class="muted" role="status">Se guardan los filtros. Al abrir una vista se consultan el stock y los precios disponibles en la app.</p>
   </div>
   <details class="stock-programacion"><summary>Publicación automática de vistas</summary>
-   <p class="muted">Elegí una vista guardada arriba. El stock se actualiza en segundo plano desde FTP cada 10 minutos mientras la app esté iniciada. Antes de generar cada grilla se vuelve a descargar el stock del FTP. Si falla la descarga, se conserva la última grilla publicada. Los precios usan el maestro guardado en la app. Horarios de Argentina.</p>
+   <p class="muted">Elegí una vista guardada arriba. El stock y los precios se actualizan en segundo plano desde FTP cada 10 minutos mientras la app esté iniciada. Antes de generar cada grilla se vuelven a descargar el stock y los precios del FTP. Si falla alguna descarga, se conserva la última grilla publicada. Los precios se guardan en SQL despu�s de actualizarse desde Presea. Horarios de Argentina.</p>
    <div class="programa-form">
     <label class="programa-check"><input id="stock-programa-activa" type="checkbox"> Programación activa</label>
     <label class="programa-destino">Carpeta de destino<input id="stock-programa-destino" placeholder="C:\Grillas o \\servidor\carpeta" maxlength="1024"></label>

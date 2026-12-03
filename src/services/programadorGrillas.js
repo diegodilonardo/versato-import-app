@@ -13,12 +13,13 @@ async function publicar(destino,contenido,vigente){
 }
 function crear(opciones={}){
  const vistas=opciones.vistas||require('./vistasStock'),stock=opciones.stock||require('./stock'),exportador=opciones.exportador||require('./grillaVendedores');
+ const precios=opciones.precios||require('./listaPreseaSQL');
  const archivo=opciones.archivo||path.join(__dirname,'../../data/grillas-programadas.json');
  const usarSQL=!opciones.archivo&&require('./sqlServer').habilitada();
  const ahora=opciones.ahora||(()=>new Date());
  let estados={},ftp={},timer,ocupado=false,ultimaConsulta=0;const pendientes=new Map();
  async function persistir(){if(usarSQL){await require('./documentosAppSQL').cambiar('grillas-programadas',()=>({}),()=>({estados,ftp}));return;}await fs.mkdir(path.dirname(archivo),{recursive:true});const tmp=archivo+'.tmp';await fs.writeFile(tmp,JSON.stringify({estados,ftp},null,2));await fs.rename(tmp,archivo);}
- async function refrescar(){try{await stock.actualizar();ftp={fecha:ahora().toISOString(),estado:'Actualizado'};}catch(e){ftp={...ftp,estado:'Error',error:e.message};throw e;}finally{ultimaConsulta=ahora().getTime();}}
+ async function refrescar(){try{await stock.actualizar();await precios.actualizarCopia();ftp={fecha:ahora().toISOString(),estado:'Actualizado'};}catch(e){ftp={...ftp,estado:'Error',error:e.message};throw e;}finally{ultimaConsulta=ahora().getTime();}}
  function proxima(p,e={}){if(!p?.activa)return null;if(p.modo==='unica')return e.unicaCompletada===p.ejecutarEn?null:p.ejecutarEn;return e.proxima||cron.siguiente(p.cron,ahora());}
  async function estado(){return {ftp,zona:cron.ZONA,vistas:(await vistas.leer()).map(v=>({...estados[v.id],id:v.id,nombre:v.nombre,programacion:v.programacion,proxima:proxima(v.programacion,estados[v.id])}))};}
  async function ejecutar(id,revision){const v=(await vistas.leer()).find(v=>v.id===id);if(!v||v.revision!==revision)throw Object.assign(Error('La vista cambió. Volvé a cargarla.'),{status:409});if(!v.programacion?.destino)throw Object.assign(Error('Guardá primero una carpeta de destino.'),{status:422});pendientes.set(id,revision);return {encolada:true};}
