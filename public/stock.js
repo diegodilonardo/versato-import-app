@@ -169,6 +169,18 @@ function modoProgramacion(){const modo=$('programa-modo').value;$('programa-cron
 $('programa-modo').addEventListener('change',modoProgramacion);
 
 let horariosPreciosCargados=false;
-async function estadoPrecios(){try{const d=await pedir('/api/stock/precios-programacion');if(!horariosPreciosCargados){$('precios-horarios').value=d.horarios;horariosPreciosCargados=true;}const fecha=f=>f?new Date(f).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'}):'Sin copia disponible';$('precios-estado').textContent='Precios guardados: '+fecha(d.actualizado)+' · '+(d.estado||'Programado')+(d.error?' · '+d.error:'')+' · Proxima actualizacion: '+fecha(d.proxima);}catch(e){$('precios-estado').textContent=e.message;}}
+async function estadoPrecios(){
+ try{
+  const d=await pedir('/api/stock/precios-programacion');
+  if(!horariosPreciosCargados){$('precios-horarios').value=d.horarios;horariosPreciosCargados=true;}
+  const fecha=f=>f?new Date(f).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'}):'Sin copia disponible';
+  const bloque=$('precios-estado');bloque.replaceChildren();
+  for(const [titulo,valor] of [['\u00daltima actualizaci\u00f3n',fecha(d.actualizado)],['Estado',d.estado||'Programado'],['Pr\u00f3xima actualizaci\u00f3n',fecha(d.proxima)]]){
+   const item=document.createElement('div'),etiqueta=document.createElement('span'),dato=document.createElement('strong');
+   etiqueta.textContent=titulo;dato.textContent=valor;item.append(etiqueta,dato);bloque.append(item);
+  }
+  if(d.error){const aviso=document.createElement('p');aviso.className='precios-programados-error';aviso.textContent=d.error;bloque.append(aviso);}
+ }catch(e){$('precios-estado').textContent=e.message;}
+}
 $('precios-guardar').onclick=async()=>{try{await pedir('/api/stock/precios-programacion',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({horarios:$('precios-horarios').value})});await estadoPrecios();}catch(e){$('precios-estado').textContent=e.message;}};
 estadoPrecios();setInterval(()=>{if(!document.hidden)estadoPrecios();},30000);

@@ -399,3 +399,21 @@ body select:disabled{background-color:#f1f4ed!important;color:#788675;border-col
 .login-help{border-top:1px solid #e5eade;padding-top:20px;margin:24px 0 0;color:#7b877e;text-align:center;font-size:12px;line-height:1.6}
 .login-footer{font-size:12px;color:#7c897e;line-height:1.5;text-align:center;margin:0}
 @media(max-width:520px){.auth-page.login-page{padding:28px 18px;gap:20px}.login-card{padding:28px 24px 24px;border-radius:16px}.login-card h1{font-size:28px}}
+/* Horarios de precios: configuracion global y estado de la copia SQL. */
+.precios-programados{margin:22px 0 28px;padding:22px;border:1px solid #d5dfce;border-radius:12px;background:#fff;box-shadow:0 2px 6px #214d3f05}
+.precios-programados-encabezado{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px}
+.precios-programados h3{margin:0 0 6px;font-size:18px;color:#214d3f}
+.precios-programados-encabezado p{margin:0;color:#6c7e74;font-size:13px;line-height:1.6}
+.precios-zona{white-space:nowrap;padding:6px 10px;border-radius:20px;background:#edf3e7;color:#42664c;font-size:12px}
+.precios-programados-form{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.precios-programados-form label{display:flex;flex-direction:column;gap:8px;font-size:14px;max-width:420px;flex:1 1 280px}
+.stock-programacion .precios-programados-form input{width:100%;min-width:0;box-sizing:border-box;height:44px;border:1px solid #bdcdb5;border-radius:8px;padding:10px 12px;background:#fff;color:#25483e;font:inherit}
+.precios-programados-form input:focus{outline:2px solid #abc798;outline-offset:2px}
+.precios-programados-form small{font-size:12px;color:#6c7e74;line-height:1.5}
+.precios-programados-form button{width:auto;min-height:44px;padding:10px 18px;font-size:14px}
+.precios-programados-estado{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px;padding-top:18px;border-top:1px solid #e0e7da}
+.precios-programados-estado>div{display:flex;flex-direction:column;gap:6px}
+.precios-programados-estado span{font-size:12px;color:#6c7e74}
+.precios-programados-estado strong{font-size:14px;font-weight:600;color:#25483e}
+.precios-programados-error{grid-column:1/-1;margin:0;padding:10px 12px;border-radius:8px;background:#fff4e6;color:#885213;font-size:13px}
+@media(max-width:650px){.precios-programados{padding:16px}.precios-programados-encabezado{flex-direction:column}.precios-programados-form{align-items:stretch}.precios-programados-form label{max-width:none}.precios-programados-form button{width:100%}.precios-programados-estado{grid-template-columns:1fr}}

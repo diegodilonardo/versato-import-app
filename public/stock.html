@@ -4,7 +4,7 @@
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width, initial-scale=1">
  <title>Stock Â· Versato</title>
- <link rel="stylesheet" href="/styles.css?v=20261126-usuarios">
+ <link rel="stylesheet" href="/styles.css?v=20261203-precios">
  <script src="/stock.js?v=20261202-descarga-vistas" defer></script>
 </head>
 <body>
@@ -28,7 +28,11 @@
   </div>
   <details class="stock-programacion"><summary>PublicaciÃ³n automÃ¡tica de vistas</summary>
    <p class="muted">El stock se actualiza en backend cada 10 minutos y antes de emitir cada grilla. Los precios se toman de SQL y se actualizan en los horarios configurados abajo. Horarios de Argentina.</p>
-   <fieldset><legend>Actualizacion de precios desde Presea</legend><label>Horarios diarios (Argentina)<input id="stock-precios-horarios" value="06:00, 14:00" placeholder="06:00, 14:00"></label><button id="stock-precios-guardar" data-permiso="stock.programar" type="button">Guardar horarios de precios</button><p id="stock-precios-estado" role="status"></p></fieldset>
+   <section class="precios-programados" aria-labelledby="stock-precios-titulo">
+    <div class="precios-programados-encabezado"><div><h3 id="stock-precios-titulo">Precios de Presea</h3><p>Actualización diaria para todas las vistas. Las grillas utilizan la última copia disponible.</p></div><span class="precios-zona">Hora de Argentina</span></div>
+    <div class="precios-programados-form"><label for="stock-precios-horarios">Horarios de actualización<input id="stock-precios-horarios" value="06:00, 14:00" placeholder="06:00, 14:00" aria-describedby="stock-precios-ayuda"><small id="stock-precios-ayuda">Separá los horarios con comas. Ejemplo: 06:00, 14:00.</small></label><button id="stock-precios-guardar" data-permiso="stock.programar" type="button">Guardar horarios</button></div>
+    <div id="stock-precios-estado" class="precios-programados-estado" role="status" aria-live="polite"></div>
+   </section>
    <div class="programa-form">
     <label class="programa-check"><input id="stock-programa-activa" type="checkbox"> ProgramaciÃ³n activa</label>
     <label class="programa-destino">Carpeta de destino<input id="stock-programa-destino" placeholder="C:\Grillas o \\servidor\carpeta" maxlength="1024"></label>
