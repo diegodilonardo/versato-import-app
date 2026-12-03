@@ -535,6 +535,8 @@ app.get('/precios',(req,res)=>res.sendFile('precios.html',{root:path.join(__dirn
 app.get('/consultas',(req,res)=>res.sendFile('consultas.html',{root:path.join(__dirname,'../public')}));
 app.get('/stock', (req,res)=>res.sendFile('stock.html',{root:path.join(__dirname,'../public')}));
 app.get('/api/stock/vistas',async(req,res,next)=>{try{res.set('Cache-Control','no-store').json({vistas:await require('./services/vistasStock').leer()});}catch(e){next(e);}});
+app.get('/api/stock/precios-programacion',async(req,res,next)=>{try{res.set('Cache-Control','no-store').json(await require('./services/programadorPrecios').estado());}catch(e){next(e);}});
+app.post('/api/stock/precios-programacion',express.json({limit:'4kb'}),async(req,res,next)=>{try{verificarOrigenCorreo(req);res.json(await require('./services/programadorPrecios').guardar(req.body));}catch(e){next(e);}});
 app.get('/api/stock/programador',async(req,res,next)=>{try{res.set('Cache-Control','no-store').json(await require('./services/programadorGrillas').estado());}catch(e){next(e);}});
 app.post('/api/stock/vistas/:id/programacion',express.json({limit:'8kb'}),async(req,res,next)=>{try{verificarOrigenCorreo(req);const servicio=require('./services/vistasStock'),v=(await servicio.leer()).find(v=>v.id===req.params.id);if(!v)throw Object.assign(Error('La vista ya no existe.'),{status:404});res.json(await servicio.guardar({...v,revision:req.body?.revision,programacion:req.body?.programacion}));}catch(e){next(e);}});
 app.post('/api/stock/vistas/:id/ejecutar',express.json({limit:'4kb'}),async(req,res,next)=>{try{verificarOrigenCorreo(req);res.status(202).json(await require('./services/programadorGrillas').ejecutar(req.params.id,req.body?.revision));}catch(e){next(e);}});
@@ -550,7 +552,7 @@ app.get('/api/stock/grilla', async(req,res,next)=>{try{
  res.set('Cache-Control','no-store').json({...resto,total:grupos.length,pagina,grupos:grupos.slice(pagina*50,pagina*50+50)});
 }catch(e){next(e);}});
 app.get('/api/stock/excel', async(req,res,next)=>{try{
- const stock=require('./services/stock');await stock.actualizar();await require('./services/listaPreseaSQL').actualizarCopia();const datos=await stock.generar(req.query);
+ const stock=require('./services/stock');await stock.actualizar();const datos=await stock.generar(req.query);
  const contenido=await require('./services/grillaVendedores').exportar(datos,req.query);
  res.set('Content-Type',contenido.tipo).attachment(contenido.nombre).send(contenido.buffer);
 }catch(e){next(e);}});

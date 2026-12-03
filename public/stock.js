@@ -159,7 +159,7 @@ async function estadoProgramador(){
  if(consultandoPrograma)return;consultandoPrograma=true;
  try{const d=await pedir('/api/stock/programador'),fecha=f=>f?new Date(f).toLocaleString('es-AR',{timeZone:d.zona}):'—';
  if(ejecucionProgramada?.aceptada){const e=ejecucionProgramada,v=d.vistas.find(a=>a.id===e.id);if(v?.intento&&v.intento!==e.anterior){e.etapa=v.estado==='Generando'?'Actualizando stock, generando y publicando':v.estado;tiempoPrograma();if(['Publicada','Sin cambios','Completada','Completada · sin cambios','Error'].includes(v.estado))terminarPrograma(v.estado==='Error'?'Error al ejecutar «'+e.nombre+'»: '+v.error:'Vista «'+e.nombre+'»: '+v.estado+'.');}else if(!v)terminarPrograma('La vista ya no está disponible.');}
- $('programa-ftp').textContent='Stock y precios FTP: '+(d.ftp.estado||'Pendiente')+' · '+fecha(d.ftp.fecha)+(d.ftp.error?' · '+d.ftp.error:'');
+ $('programa-ftp').textContent='Stock FTP: '+(d.ftp.estado||'Pendiente')+' · '+fecha(d.ftp.fecha)+(d.ftp.error?' · '+d.ftp.error:'');
  $('programa-tabla').replaceChildren();for(const v of d.vistas){const tr=document.createElement('tr');for(const t of [v.nombre,v.estado||(v.programacion?.activa?'Programada':'Desactivada'),fecha(v.publicada),fecha(v.proxima),v.error||v.archivo||'Sin publicaciones']){const td=document.createElement('td');td.textContent=t;tr.append(td);}$('programa-tabla').append(tr);}
  }catch(e){$('programa-ftp').textContent='No se pudo consultar el estado. Se reintentará: '+e.message;}finally{consultandoPrograma=false;}
 }
@@ -167,3 +167,8 @@ cargarProgramacion();estadoProgramador();setInterval(()=>{if(!document.hidden||e
 
 function modoProgramacion(){const modo=$('programa-modo').value;$('programa-cron-campo').hidden=modo!=='recurrente';$('programa-fecha-campo').hidden=modo!=='unica';$('programa-hora-campo').hidden=$('programa-dias').hidden=modo!=='semanal';}
 $('programa-modo').addEventListener('change',modoProgramacion);
+
+let horariosPreciosCargados=false;
+async function estadoPrecios(){try{const d=await pedir('/api/stock/precios-programacion');if(!horariosPreciosCargados){$('precios-horarios').value=d.horarios;horariosPreciosCargados=true;}const fecha=f=>f?new Date(f).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'}):'Sin copia disponible';$('precios-estado').textContent='Precios guardados: '+fecha(d.actualizado)+' � '+(d.estado||'Programado')+(d.error?' � '+d.error:'')+' � Proxima actualizacion: '+fecha(d.proxima);}catch(e){$('precios-estado').textContent=e.message;}}
+$('precios-guardar').onclick=async()=>{try{await pedir('/api/stock/precios-programacion',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({horarios:$('precios-horarios').value})});await estadoPrecios();}catch(e){$('precios-estado').textContent=e.message;}};
+estadoPrecios();setInterval(()=>{if(!document.hidden)estadoPrecios();},30000);

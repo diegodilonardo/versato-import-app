@@ -689,3 +689,8 @@ y .env mantienen su respaldo separado.
 ## Usuarios, contraseñas y permisos
 
 Implementación opcional mediante `AUTH_ENABLED=true`, con cinco perfiles, permisos por usuario y auditoría en SQL. Aplicar primero `sql/008_usuarios_y_sesiones.sql` y crear el administrador desde `scripts/crear-primer-admin.ps1`. No hay contraseña predeterminada. Ver [instalación y activación](docs/usuarios-y-permisos.md), incluyendo HTTPS, permisos SQL y funcionamiento de los cron sin sesiones de navegador.
+
+### Precios de las grillas
+
+La pantalla Stock permite configurar horarios diarios de descarga de precios de Presea (por defecto 06:00 y 14:00, hora argentina). La configuracion y el estado se conservan en SQL, en DocumentosApp, clave programacion-precios-stock. Requiere permiso stock.programar para editar.
+El backend actualiza los precios sin navegador abierto. Si no existe copia inicial, intenta descargarla; si falla, conserva la copia anterior y reintenta a los 10 minutos. Cada emision manual o automatica actualiza el stock desde FTP y utiliza la ultima copia de precios guardada en SQL, sin volver a descargar los precios. La pantalla muestra fecha de la copia y errores de actualizacion.
