@@ -5,6 +5,12 @@ const $=s=>document.querySelector(s),estado=$('#estado');let datos=null,pagina=0
 let vistaPresea, paginaPresea = 0, consultaPresea = 0, filtrosPresea;
 let demoraBusquedaPresea;
 let listaPreseaGuardada;
+let relojPresea,inicioPresea;
+function iniciarProgresoPresea(etapa){
+ clearInterval(relojPresea);inicioPresea=Date.now();$('#progreso-presea').hidden=false;$('#progreso-presea').setAttribute('aria-busy','true');$('#progreso-presea-etapa').textContent=etapa;$('#progreso-presea-barra').hidden=false;$('#progreso-presea-barra').removeAttribute('value');
+ const pintar=()=>{const segundos=Math.floor((Date.now()-inicioPresea)/1000);$('#progreso-presea-tiempo').textContent='Tiempo transcurrido '+String(Math.floor(segundos/60)).padStart(2,'0')+':'+String(segundos%60).padStart(2,'0');};pintar();relojPresea=setInterval(pintar,1000);
+}
+function finalizarProgresoPresea(){clearInterval(relojPresea);$('#progreso-presea').setAttribute('aria-busy','false');$('#progreso-presea-etapa').textContent='Proceso finalizado';$('#progreso-presea-barra').hidden=true;}
 function mostrarListaPresea(lista) {
  listaPreseaGuardada = lista;
  $('#comparar-presea').disabled = !lista;
@@ -25,6 +31,7 @@ $('#actualizar-lista-presea').addEventListener('click', async () => {
  const boton = $('#actualizar-lista-presea');
  boton.disabled = $('#comparar-presea').disabled = true;
  $('#estado-lista-presea').textContent = 'Descargando y guardando la lista de Presea…';
+ iniciarProgresoPresea('Descargando y guardando precios de Presea');
  try {
   const lista = await consultarListaPresea('POST');
   ++consultaPresea;
@@ -37,7 +44,7 @@ $('#actualizar-lista-presea').addEventListener('click', async () => {
  } catch (error) {
   mostrarListaPresea(listaPreseaGuardada);
   $('#estado-lista-presea').textContent += ' ' + error.message;
- } finally { boton.disabled = false; }
+ } finally { finalizarProgresoPresea();boton.disabled = false; }
 });
 const productosPresea = new Set();
 function mostrarSeleccionPresea(limpiada = false) {
@@ -194,6 +201,7 @@ $('#comparar-presea').addEventListener('click', async () => {
  $('#comparacion-presea').hidden = true;
  $('#actualizar-lista-presea').disabled = true;
  aviso.textContent = 'Comparando con la lista guardada en la base…';
+ iniciarProgresoPresea('Comparando precios con la copia de Presea');
  try {
   const respuesta = await fetch('/api/precios/presea/comparar?fecha=' + encodeURIComponent(vigencia), { method: 'POST' });
   const resumen = await respuesta.json();
@@ -203,7 +211,7 @@ $('#comparar-presea').addEventListener('click', async () => {
   $('#comparacion-presea').hidden = false;
   await aplicarFiltrosPresea();
  } catch (error) { aviso.textContent = error.message; }
- finally { boton.disabled = false; $('#actualizar-lista-presea').disabled = false; }
+ finally { finalizarProgresoPresea();boton.disabled = false; $('#actualizar-lista-presea').disabled = false; }
 });
 $('#filtros-comparar-presea').addEventListener('submit', e => {
  e.preventDefault();

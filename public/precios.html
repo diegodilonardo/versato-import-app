@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><script src="/sesion.js?v=20261126"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Precios · Versato</title><link rel="stylesheet" href="/styles.css?v=20261203-precios"><script src="/precios.js" defer></script><script src="/programacion-precios.js?v=20261203" defer></script></head><body>
+<!doctype html><html lang="es"><head><script src="/sesion.js?v=20261126"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Precios · Versato</title><link rel="stylesheet" href="/styles.css?v=20261204-progreso"><script src="/precios.js?v=20261204-progreso" defer></script><script src="/programacion-precios.js?v=20261203" defer></script></head><body>
 <header><a href="/importaciones" class="brand">versato<span> / import</span></a><nav aria-label="Navegación principal"><a href="/importaciones">Importaciones</a><a href="/historial">Historial</a><a href="/consultas">Consultas</a><a href="/clientes">Maestro de clientes</a><a href="/stock">Stock</a><a href="/precios" aria-current="page">Precios</a><a href="/fotos">Fotos</a><a href="/logicas" target="_blank" rel="noopener">Lógicas y controles ↗</a></nav><span class="badge">Local</span></header>
 <main><p class="eyebrow">LISTAS DE PRECIOS</p><h1>Un FOB máximo por modelo.</h1><p class="intro">Consolidá las listas de la carpeta precios y gestioná los cálculos de público y mayorista. Modelo = Linha + Ref. + Cab.</p>
    <section class="precios-programados" aria-labelledby="precios-auto-titulo">
@@ -14,6 +14,7 @@
 </div>
 <p id="estado-lista-presea" class="note" role="status">Consultando la copia guardada…</p>
 <p class="note">Para elegir productos, primero compará con Presea y marcalos en la grilla. Si querés todos los cambios, podés descargar el DBI directamente.</p>
+<div id="progreso-presea" class="presea-progreso" hidden><div class="presea-progreso-cabecera"><strong id="progreso-presea-etapa"></strong><span id="progreso-presea-tiempo" role="status" aria-live="polite"></span></div><progress id="progreso-presea-barra" aria-label="Proceso de precios de Presea"></progress></div>
 <p id="estado-comparar-presea" class="note" role="status"></p>
 <div class="price-actions">
  <button id="exportar-maestro" data-permiso="precios.editar" type="button">Descargar DBI unificado</button>
