@@ -352,3 +352,15 @@ $('#guardar-fecha-vigencia').addEventListener('click',async()=>{
  if(!desde||!nuevaFecha){aviso.textContent='Selecciona una vigencia guardada y su nueva fecha.';return;}
  boton.disabled=true;try{await consultar('/api/precios/vigencias/fecha',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:datos.config.revision,desde,nuevaFecha})});$('#fecha-calculo').value=nuevaFecha;$('#nueva-fecha-vigencia').value='';aviso.textContent='Fecha de vigencia actualizada. Se conservaron los coeficientes de todas sus marcas.';}catch(e){aviso.textContent=e.message;}finally{boton.disabled=false;}
 });
+
+$('#lista-envio-ftp').addEventListener('change',()=>{$('#enviar-precios-ftp').textContent=$('#lista-envio-ftp').value?'Enviar lista '+$('#lista-envio-ftp').value+' al FTP':'Enviar DBI unificado al FTP';});
+$('#enviar-precios-ftp').addEventListener('click',async()=>{
+ const aviso=$('#estado-exportar-maestro'),boton=$('#enviar-precios-ftp');
+ if(!datos?.catalogo||!listaPreseaGuardada||$('#fecha-calculo').value!==datos.fecha){aviso.textContent='Aplica la vigencia y actualiza la copia de Presea antes de enviar.';return;}
+ const vista=vistaPresea?.vigencia===datos.fecha?vistaPresea.id:null;
+ if(productosPresea.size&&!vista){aviso.textContent='Volve a comparar y selecciona los productos nuevamente.';return;}
+ const params=new URLSearchParams({fecha:datos.fecha});if(vista)params.set('vista',vista);if($('#lista-envio-ftp').value)params.set('lista',$('#lista-envio-ftp').value);
+ const body=new URLSearchParams();if(productosPresea.size)body.set('productos',JSON.stringify([...productosPresea]));
+ boton.disabled=true;iniciarProgresoPresea('Preparando y enviando precios al FTP');aviso.textContent='Enviando a /PRECIOS/VERSATO...';
+ try{const r=await fetch('/api/precios/enviar-ftp?'+params,{method:'POST',body}),d=await r.json();if(!r.ok)throw Error(d.error||d.mensaje);aviso.textContent=d.mensaje+' Destino: '+d.destino;}catch(e){aviso.textContent=e.message;}finally{boton.disabled=false;finalizarProgresoPresea();}
+});

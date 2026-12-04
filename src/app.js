@@ -490,7 +490,7 @@ app.get('/api/precios/presea/comparar/:id', (req, res, next) => {
     res.set('Cache-Control', 'no-store').json(vista.comparacion.consultar(filtros));
   } catch (error) { next(error); }
 });
-app.post('/api/precios/maestro.dbi', express.urlencoded({ extended: false, limit: '128kb' }), async (req, res, next) => {
+app.post(['/api/precios/maestro.dbi','/api/precios/enviar-ftp'], express.urlencoded({ extended: false, limit: '128kb' }), async (req, res, next) => {
   try {
     verificarOrigenCorreo(req);
     const { lista } = req.query;
@@ -505,6 +505,11 @@ app.post('/api/precios/maestro.dbi', express.urlencoded({ extended: false, limit
     }
     const comparacion = req.query.vista ? recuperarVistaPresea(req.query.vista).comparacion : await cargarComparacionPresea(req.query.fecha);
     const salida = require('./services/preciosMaestro').exportarPreciosMaestro(comparacion, lista, codigos);
+    if(req.path.endsWith('/enviar-ftp')){
+      if(req.usuario&&!require('./services/permisos').tiene(req.usuario,'ftp.enviar'))return res.status(403).json({error:'No tenes permiso para enviar al FTP.'});
+      const envio=await require('./services/listasPreciosFTP').enviar(salida,lista);
+      return res.status(envio.ok?200:502).set('Cache-Control','no-store').json(envio);
+    }
     res.set({
       'Cache-Control': 'no-store',
       'X-Articulos': String(salida.articulos),
