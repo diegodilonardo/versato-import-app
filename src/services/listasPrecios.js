@@ -118,3 +118,9 @@ function construirExcel(r){const libro=XLSX.utils.book_new(),marcas=[...new Set(
  for(const marca of marcas){const filas=r.catalogo.filas.filter(f=>f.marcas[0]===marca),data=[['MARCA','MODELO','PRECIO_PUBLICO','PRECIO_MAYORISTA'],...filas.map(f=>[marca,f.modelo.replaceAll('.','-'),f.precioPublico,f.precioMayorista])],ws=XLSX.utils.aoa_to_sheet(data);ws['!cols']=[{wch:18},{wch:27},{wch:23},{wch:23}];ws['!autofilter']={ref:ws['!ref']};for(let i=2;i<=filas.length+1;i++)for(const col of ['C','D'])ws[col+i].z=r.config.decimales?'0.'+'0'.repeat(r.config.decimales):'0';const hoja=({'BEIRA RIO':'BEIRA_RIO','BR SPORT':'BR_SPORT','MOLEKINHA':'MOLEKHINA','MOLEKINHO':'MOLEKHINO'})[marca]||marca;XLSX.utils.book_append_sheet(libro,ws,hoja.slice(0,31));}
  return XLSX.write(libro,{type:'buffer',bookType:'xlsx',compression:true});}
 module.exports={fuentesModelo,guardarEstadoVigencia,fechaLista,fuentesDisponibles,guardarFichaFOB,seleccionarNombres,consolidarInterno,extraerLibro,agruparFOB,consolidar,incorporar,construirExcel,configuracion,guardarConfiguracion,estado,exportar};
+
+async function guardarFechaVigencia(entrada){
+ if(guardandoVigencia)throw Object.assign(Error('Hay una configuracion guardandose. Volve a intentar.'),{status:409});
+ guardandoVigencia=true;try{return await require('./almacenCoeficientes').cambiar(entrada?.revision,actual=>({...require('./vigenciasPrecios').cambiarFechaVigencia(actual,entrada),revision:randomUUID()}));}finally{guardandoVigencia=false;}
+}
+module.exports.guardarFechaVigencia=guardarFechaVigencia;
