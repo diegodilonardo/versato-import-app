@@ -519,7 +519,7 @@ app.post('/api/precios/maestro.dbi', express.urlencoded({ extended: false, limit
     await require('node:stream/promises').pipeline(salida.bloques(), res);
   } catch (error) { if (!res.destroyed) next(error); }
 });
-app.post('/api/precios/consolidar',async(req,res,next)=>{try{verificarOrigenCorreo(req);await require('./services/listasPrecios').consolidar();res.set('Cache-Control','no-store').json(await require('./services/listasPrecios').estado(req.query.fecha));}catch(e){next(e);}});
+app.post('/api/precios/consolidar',async(req,res,next)=>{try{verificarOrigenCorreo(req);res.set('Cache-Control','no-store').json(await require('./services/listasPrecios').consolidarYConsultar(req.query.fecha));}catch(e){next(e);}});
 app.post('/api/precios/vigencias/fecha',express.json({limit:'4kb'}),async(req,res,next)=>{try{verificarOrigenCorreo(req);await require('./services/listasPrecios').guardarFechaVigencia(req.body);res.set('Cache-Control','no-store').json(await require('./services/listasPrecios').estado(req.body.nuevaFecha));}catch(e){next(e);}});
 app.post('/api/precios/vigencias/estado',express.json({limit:'4kb'}),async(req,res,next)=>{try{verificarOrigenCorreo(req);await require('./services/listasPrecios').guardarEstadoVigencia(req.body);res.set('Cache-Control','no-store').json(await require('./services/listasPrecios').estado(req.query.fecha));}catch(e){next(e);}});
 app.post('/api/precios/vigencias',express.json({limit:'12kb'}),async(req,res,next)=>{try{verificarOrigenCorreo(req);await require('./services/listasPrecios').guardarConfiguracion(req.body);res.set('Cache-Control','no-store').json(await require('./services/listasPrecios').estado(req.query.fecha));}catch(e){next(e);}});

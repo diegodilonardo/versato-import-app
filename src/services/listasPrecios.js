@@ -66,14 +66,23 @@ async function guardarFichaFOB(entrada, carpeta=process.env.PRECIOS_DIR||path.jo
  } finally { guardandoFicha = false; }
 }
 function seleccionarNombres(disponibles,seleccion){if(seleccion===undefined)return disponibles;if(!Array.isArray(seleccion)||!seleccion.length||seleccion.length>500||seleccion.some(n=>typeof n!=='string'||!disponibles.includes(n)))throw Object.assign(new Error('Seleccioná al menos una lista válida de la carpeta.'),{status:422});return [...new Set(seleccion)].sort();}
-async function consolidarInterno(opciones={}){
- const carpeta=opciones.carpeta||process.env.PRECIOS_DIR||path.join(__dirname,'../../precios'),nombres=(await fs.readdir(carpeta)).filter(n=>/\.(xlsx|xls|xlsm)$/i.test(n)&&!n.startsWith('~$')).sort();if(!nombres.length)throw Object.assign(new Error('No hay listas Excel en la carpeta de precios.'),{status:422});
- const seleccion=seleccionarNombres(nombres,opciones.nombres);const registros=[],archivos=[],omitidas=[],errores=[];
- for(const nombre of seleccion){const archivo=path.join(carpeta,nombre),stat=await fs.lstat(archivo);if(!stat.isFile()||stat.isSymbolicLink()||stat.size>60*1024*1024)throw Object.assign(new Error('Archivo no admitido o mayor a 60 MB: '+nombre),{status:422});const buffer=await fs.readFile(archivo),r=extraerLibro(buffer,nombre);registros.push(...r.filas);omitidas.push(...r.omitidas);errores.push(...r.errores);archivos.push({nombre,huella:createHash('sha256').update(buffer).digest('hex'),registros:r.filas.length});}
- if(!registros.length)throw Object.assign(new Error('No se encontraron registros FOB válidos.'),{status:422});
- const catalogo={revision:randomUUID(),preparado:new Date().toISOString(),archivos,omitidas,errores,registros:registros.length,filas:agruparFOB(registros),seleccionFuentes:opciones.nombres||null};if(opciones.guardar!==false)await guardarCatalogo(opciones,catalogo);return catalogo;
+async function etapaConsolidacion(etapa,tarea){
+ try{return await tarea();}catch(e){
+  if(e.status)throw e;
+  const codigo=String(e.code||e.number||e.name||'ERROR').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,50);
+  console.error('Consolidacion FOB:',etapa,codigo);
+  const detalle=e.code==='ENOENT'?' No se encuentra la carpeta o el archivo en el servidor.': ['EACCES','EPERM'].includes(e.code)?' La cuenta del servicio no tiene permiso de lectura.':e.number===208||e.number===2812?' Revisar la migracion SQL 005 del consolidado.':'';
+  throw Object.assign(Error('No se pudo consolidar. Etapa: '+etapa+' ('+codigo+').'+detalle),{status:503,cause:e});
+ }
 }
-async function consolidar(opciones={}){if(procesando)throw Object.assign(new Error('Ya hay una actualización de listas en curso.'),{status:409});procesando=true;try{const anterior=await leerCatalogo(opciones);return await consolidarInterno({...opciones,nombres:opciones.nombres??anterior?.seleccionFuentes??undefined});}finally{procesando=false;}}
+async function consolidarInterno(opciones={}){
+ const carpeta=opciones.carpeta||process.env.PRECIOS_DIR||path.join(__dirname,'../../precios'),nombres=(await etapaConsolidacion('leer carpeta de listas',()=>fs.readdir(carpeta))).filter(n=>/\.(xlsx|xls|xlsm)$/i.test(n)&&!n.startsWith('~$')).sort();if(!nombres.length)throw Object.assign(new Error('No hay listas Excel en la carpeta de precios.'),{status:422});
+ const seleccion=seleccionarNombres(nombres,opciones.nombres);const registros=[],archivos=[],omitidas=[],errores=[];
+ for(const nombre of seleccion){const archivo=path.join(carpeta,nombre),stat=await etapaConsolidacion('leer archivo '+nombre,()=>fs.lstat(archivo));if(!stat.isFile()||stat.isSymbolicLink()||stat.size>60*1024*1024)throw Object.assign(new Error('Archivo no admitido o mayor a 60 MB: '+nombre),{status:422});const buffer=await etapaConsolidacion('leer Excel '+nombre,()=>fs.readFile(archivo)),r=await etapaConsolidacion('interpretar Excel '+nombre,()=>extraerLibro(buffer,nombre));registros.push(...r.filas);omitidas.push(...r.omitidas);errores.push(...r.errores);archivos.push({nombre,huella:createHash('sha256').update(buffer).digest('hex'),registros:r.filas.length});}
+ if(!registros.length)throw Object.assign(new Error('No se encontraron registros FOB válidos.'),{status:422});
+ const catalogo={revision:randomUUID(),preparado:new Date().toISOString(),archivos,omitidas,errores,registros:registros.length,filas:agruparFOB(registros),seleccionFuentes:opciones.nombres||null};if(opciones.guardar!==false)await etapaConsolidacion('guardar consolidado en SQL o archivo',()=>guardarCatalogo(opciones,catalogo));return catalogo;
+}
+async function consolidar(opciones={}){if(procesando)throw Object.assign(new Error('Ya hay una actualización de listas en curso.'),{status:409});procesando=true;try{const anterior=await etapaConsolidacion('leer consolidado anterior',()=>leerCatalogo(opciones));return await consolidarInterno({...opciones,nombres:opciones.nombres??anterior?.seleccionFuentes??undefined});}finally{procesando=false;}}
 async function incorporar(files,opciones={}){
  if(procesando)throw Object.assign(new Error('Ya hay una actualización de listas en curso.'),{status:409});
  if(!files?.length)throw Object.assign(new Error('Seleccioná al menos una lista FOB.'),{status:422});
@@ -124,3 +133,6 @@ async function guardarFechaVigencia(entrada){
  guardandoVigencia=true;try{return await require('./almacenCoeficientes').cambiar(entrada?.revision,actual=>({...require('./vigenciasPrecios').cambiarFechaVigencia(actual,entrada),revision:randomUUID()}));}finally{guardandoVigencia=false;}
 }
 module.exports.guardarFechaVigencia=guardarFechaVigencia;
+
+async function consolidarYConsultar(fecha){await consolidar();return etapaConsolidacion('recargar precios y coeficientes luego de guardar',()=>estado(fecha));}
+module.exports.consolidarYConsultar=consolidarYConsultar;
