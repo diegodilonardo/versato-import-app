@@ -18,18 +18,20 @@ async function enviarLoteFTP(resultado,opciones={}){
   // Construir y validar los cinco binarios antes de conectarse; nunca actualizar maestros aquí.
   const lote=(opciones.construir||construirLote)(resultado);if(!lote.length||lote.length!==(opciones.cantidadEsperada??(opciones.individual?1:5)))throw Object.assign(new Error('La cantidad de archivos DBI del lote no es válida.'),{status:422});
   const ruta=a=>a.destino||destino;for(const a of lote)if(a.destino&&!(opciones.destinosPermitidos||[]).includes(a.destino))throw Object.assign(new Error('Destino de archivo no permitido.'),{status:422});
-  archivos=lote.map(a=>({nombre:a.nombre,destino:ruta(a),bytes:a.buffer.length,estado:'PENDIENTE'}));client=opciones.client||new Client(20000);
+  const bytes=a=>a.rutaLocal?a.bytes:a.buffer.length;
+  const origen=a=>a.rutaLocal||Readable.from([a.buffer]);
+  archivos=lote.map(a=>({nombre:a.nombre,destino:ruta(a),bytes:bytes(a),estado:'PENDIENTE'}));client=opciones.client||new Client(opciones.tiempoInactividad||20000);
   const transferir=async()=>{
    await client.access({host:env.MAESTRO_FTP_HOST||'200.61.255.29',port:Number(env.MAESTRO_FTP_PORT||21),user:env.MAESTRO_FTP_USER||'ftpvicbor1',password:env.MAESTRO_FTP_PASSWORD,secure:false});for(const carpeta of new Set(lote.map(ruta)))await client.ensureDir(carpeta);
    for(let i=0;i<lote.length;i++){
     const a=lote[i],temporal=ruta(a)+'/.'+a.nombre+'.'+id+'.tmp';pendientes.add(temporal);archivos[i].estado='CARGANDO';
-    await client.uploadFrom(Readable.from([a.buffer]),temporal);if(await client.size(temporal)!==a.buffer.length)throw new Error('Tamaño de transferencia incorrecto.');archivos[i].estado='CARGADO';
+    await client.uploadFrom(origen(a),temporal);if(await client.size(temporal)!==bytes(a))throw new Error('Tamaño de transferencia incorrecto.');archivos[i].estado='CARGADO';
    }
    publicando=true;
    // STOR reemplaza el contenido conservando el nombre, sin depender de RNTO sobre archivos existentes.
-   for(let i=0;i<lote.length;i++){const a=lote[i],rutaFinal=ruta(a)+'/'+a.nombre;archivos[i].estado='PUBLICANDO';await client.uploadFrom(Readable.from([a.buffer]),rutaFinal);if(await client.size(rutaFinal)!==a.buffer.length)throw new Error('Tamaño final incorrecto.');archivos[i].estado='ENVIADO';}
+   for(let i=0;i<lote.length;i++){const a=lote[i],rutaFinal=ruta(a)+'/'+a.nombre;archivos[i].estado='PUBLICANDO';await client.uploadFrom(origen(a),rutaFinal);if(await client.size(rutaFinal)!==bytes(a))throw new Error('Tamaño final incorrecto.');archivos[i].estado='ENVIADO';}
   };
-  await Promise.race([transferir(),new Promise((_,rechazar)=>{temporizador=setTimeout(()=>{client.close();rechazar(new Error('Tiempo agotado.'));},120000);temporizador.unref?.();})]);
+  await Promise.race([transferir(),new Promise((_,rechazar)=>{temporizador=setTimeout(()=>{client.close();rechazar(new Error('Tiempo agotado.'));},opciones.tiempoLimite||120000);temporizador.unref?.();})]);
   return{ok:true,destino,fecha:new Date().toISOString(),archivos,mensaje:opciones.mensajeExito||(opciones.individual?'El archivo se envió correctamente al FTP.':'Los cinco archivos se enviaron correctamente al FTP.')};
  }catch(error){
   if(error.status)throw error;
